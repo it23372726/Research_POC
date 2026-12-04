@@ -11,7 +11,7 @@ from research_poc.market_data.sources import START, END, discover, epoch_ms, rea
 KNOWN_GAP = 1567969200000
 
 
-def audit_dataset(root: Path) -> dict:
+def audit_dataset(root: Path, on_source=None) -> dict:
     files = []
     gaps = []
     formats = Counter()
@@ -35,6 +35,8 @@ def audit_dataset(root: Path) -> dict:
             last = t
             zero_volume += row.base_volume_units == 0
         count += len(rows)
+        if on_source is not None:
+            on_source(verified)
         files.append({"path": source.path, "kind": source.kind, "format": verified.format,
                       "sha256": verified.sha256, "checksum_sha256": verified.checksum_sha256,
                       "checksum_authority": verified.checksum_authority,

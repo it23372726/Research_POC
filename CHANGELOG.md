@@ -1,18 +1,18 @@
 # Changelog
 
+## Unreleased (Stage 1A.4)
+- Added monthly canonical Parquet builder and exact Int64 schema.
+- Added logical row digests, provenance-bound dataset fingerprint and physical partition hashes.
+- Added staged publication and verified reuse; no gap filling.
+- Added six storage-independent tests and one real Parquet test. 29 cumulative tests passed and one skipped in isolated Linux; actual Parquet run and uv.lock pending target verification.
+- Pinned Polars 1.35.2.
+
 ## Unreleased (Stage 1A.3)
-- Added strict source inventory for the agreed BTCUSDT history, including the first partial UTC day.
-- Added read-only verified ZIP/CSV and recovered JSON adapters, with separate checksum authorities.
-- Added chronological coverage audit, per-source provenance, zero-volume count and explicit gap reporting.
-- Added 11 synthetic source tests; all 23 cumulative tests passed in the isolated test environment.
-- Full uploaded dataset audit reproduced the established baseline.
+- Added strict source inventory, verified CSV and JSON adapters, gap audit and provenance.
+- Target Mac verified 23 tests and full baseline coverage.
 
 ## Unreleased (Stage 1A.2)
-- Audited actual source decimal precision and adopted exact scaled integer units.
-- Added immutable canonical one-minute candle contract and strict decimal conversion.
-- Added 10 synthetic domain tests.
+- Added exact scaled integer candle contract, precision audit and 10 domain tests.
 
 ## 0.1.0 (bootstrap)
-- Initialized public repository, documented approved architecture and data policies.
-- Pinned target Python 3.12.16 and Node 24.23.0.
-- Added dependency-free backend package stub and bootstrap tests.
+- Initialized repository, architecture, policies and runtime pins.
