@@ -1,0 +1,56 @@
+# Local configuration and secrets
+.env
+.env.*
+!.env.example
+/config/local.*
+*.local.toml
+*.local.json
+*.pem
+*.key
+# Data and research inputs (never commit)
+/data/
+/datasets/
+/ResearchData/
+/raw/
+/processed/
+/runs/
+/artifacts/
+/private/
+/references/
+/reports/
+*.zip
+*.csv
+*.parquet
+*.feather
+*.arrow
+*.jsonl
+*.CHECKSUM
+*.sha256
+*.sqlite*
+*.db
+*.log
+*.pine
+*.pdf
+*.docx
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.hypothesis/
+.ruff_cache/
+.mypy_cache/
+.coverage*
+htmlcov/
+*.egg-info/
+# Node/build
+node_modules/
+dist/
+build/
+coverage/
+.vite/
+# OS/editor
+.DS_Store
+.idea/
+.vscode/
+*.swp
