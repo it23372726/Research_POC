@@ -1,10 +1,16 @@
 # Changelog
 
+## Unreleased (Stage 1A.6)
+- Added manifest-bound historical query service with explicit dataset fingerprints and as-of cutoff.
+- Added partition pruning, forward/backward keyset pagination, page limits and closed/complete filtering.
+- Added 12 new query tests: 11 passed with synthetic fixtures, actual Polars query test skipped in isolated Linux.
+- Recorded successful target Mac aggregation builds and stable derived fingerprint.
+
 ## Unreleased (Stage 1A.5)
 - Added single-pass deterministic UTC aggregation for eight derived timeframes.
 - Preserved exact wick-source minute timestamps, observed counts and closed/complete flags.
 - Added versioned monthly derived Parquet publication, verified parent identity and reuse.
-- Added 15 new tests: 14 passed in isolation, real Parquet test skipped; target build pending.
+- Added 15 new tests: 14 passed in isolation, real Parquet test skipped; target Mac subsequently verified all 45 tests and both derived builds.
 
 ## Unreleased (Stage 1A.4)
 - Added monthly canonical Parquet builder and exact Int64 schema.
