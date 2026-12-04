@@ -5,7 +5,7 @@ Stage 0 complete; Stage 1A authorized. Public repository, native macOS ARM64 tar
 ## Stage 1A milestones
 - [x] 1A.1 Initial repository, architecture and data policy, runtime pins, bootstrap tests.
 - [x] 1A.2 Canonical 1m candle contract and precision audit.
-- [ ] 1A.3 Source adapters and checksum verification.
+- [x] 1A.3 Historical source readers, checksums, inventory, gap audit and provenance records.
 - [ ] 1A.4 Parquet storage, manifest and fingerprint.
 - [ ] 1A.5 UTC timeframe aggregation.
 - [ ] 1A.6 Historical query service.
@@ -13,7 +13,10 @@ Stage 0 complete; Stage 1A authorized. Public repository, native macOS ARM64 tar
 - [ ] 1A.8 Acceptance checkpoint.
 
 ## Evidence
-12 stdlib unittest cases passed in an isolated Linux Python 3.13.5 environment (2 bootstrap, 10 domain). Target macOS Python 3.12.16 verification pending. Precision audit verified accompanying SHA-256 files and inspected 3,714,122 source rows, not a full new pipeline run. Dependency lock and frontend app are not yet present. No market-structure engine or Mac-local checkout has been performed.
+Stage 1A.2: 12 unittest cases passed on target macOS, as reported by the user.
+Stage 1A.3: 23 unittest cases passed in isolated Linux Python 3.13.5. Full read-only audit of uploaded copies returned exit 0: 196 sources, 3,714,122 observed of 3,714,123 expected candles, 712 zero-base-volume rows, only the known 2019-09-08 19:00 UTC gap. Formats: 115 API JSON, 57 headered CSV, 24 headerless CSV. All input checksums matched. Source checksums are checked against supplied sidecars, not re-fetched from Binance. Target macOS verification for the new increment pending.
+
+No Parquet output, dependency lock, official higher-timeframe comparison or market engine yet.
 
 ## Next
-Implement source discovery, strict ZIP/CSV and API JSON adapters, source validation and provenance tests on feature/data-pipeline. Do not merge this branch as a completed Stage 1A foundation until acceptance checks pass.
+Verify 23 tests and full source audit on target macOS. Implement partitioned Parquet, canonical manifest, logical fingerprint, transactional publication and reproducibility tests. Keep development on feature/data-pipeline until acceptance.

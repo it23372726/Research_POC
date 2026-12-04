@@ -54,3 +54,6 @@ coverage/
 .idea/
 .vscode/
 *.swp
+# Local historical JSON and audit outputs
+BTCUSDT-1m-*.json
+source_audit.json
