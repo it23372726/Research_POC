@@ -3,7 +3,7 @@
 Local-first research workspace for chronological BTCUSDT USD-M perpetual market-data analysis and independent, replaceable market-structure engines.
 
 ## Current scope
-Stage 1A: repository and data foundation. See [PROJECT_STATUS.md](PROJECT_STATUS.md) and [architecture](docs/ARCHITECTURE.md). No working chart, market engine, trading system or ML pipeline yet.
+Stage 1A: repository and data foundation. See [PROJECT_STATUS.md](PROJECT_STATUS.md), [architecture](docs/ARCHITECTURE.md), [source ingestion](docs/SOURCE_INGESTION.md) and [canonical storage](docs/CANONICAL_STORAGE.md). No working chart, market engine, trading system or ML pipeline yet.
 
 ## Development setup
 Target: native macOS ARM64, uv-managed Python 3.12.16, Node.js 24.23.0 (frontend later).
@@ -11,10 +11,12 @@ Target: native macOS ARM64, uv-managed Python 3.12.16, Node.js 24.23.0 (frontend
 ```sh
 uv python install 3.12.16
 cd backend
-uv run --python 3.12.16 python -m unittest discover -s tests -v
+uv lock
+uv sync --locked --python 3.12.16
+uv run --locked python -m unittest discover -s tests -v
 ```
 
-The bootstrap has no third-party runtime dependencies. Dependency locking and frontend package setup will be added as dependencies are introduced. Keep the raw historical dataset outside the repository; configure the data path locally in the ingestion stage.
+Polars 1.35.2 is the first runtime dependency. The initial uv.lock must be generated and reviewed on a network-enabled development machine; once committed, use locked sync for reproducibility. Keep the raw dataset outside the repository. Set DATASET_ROOT in your shell, then follow the canonical storage guide.
 
 ## Public repository hygiene
 Do not commit raw archives, derived data, private research documents, credentials, logs, local paths or unpublished reference scripts. Review staged changes before committing. See [data policy](docs/DATA_POLICY.md).
