@@ -8,8 +8,8 @@ Stage 0 complete; Stage 1A authorized. Public repository, native macOS ARM64 tar
 - [x] 1A.3 Historical source ingestion and coverage audit (target Mac verified).
 - [x] 1A.4 Canonical Parquet storage, manifest and fingerprint (target Mac verified).
 - [x] 1A.5 UTC timeframe aggregation (target Mac build and repeat verified).
-- [ ] 1A.6 Historical query service (implemented; target Mac 57 tests passed; real-data integration smoke check pending).
-- [ ] 1A.7 Automated tests, full ingestion and official candle comparisons.
+- [x] 1A.6 Historical query service (target Mac unit tests and real-data integration verified).
+- [ ] 1A.7 Full validation (offline reference verifier implemented; target Mac execution pending).
 - [ ] 1A.8 Acceptance checkpoint.
 
 ## Evidence
@@ -17,5 +17,11 @@ Target Mac: 45 tests passed without skips. Canonical build: 3,714,122 rows, 85 p
 
 Stage 1A.6: 12 new isolated Linux Python 3.13.5 tests executed, 11 passed, 1 skipped (Polars unavailable). Synthetic partition reader tests cover paging, cutoff, incomplete flags, selected-file corruption, manifest identity, and input validation. User-reported target macOS run: all 57 tests passed without skips, including actual Polars query test. Real-data smoke check stopped before store construction because DATASET_ROOT was absent from the current shell environment; rerun after exporting dataset root and both fingerprints. Git blob hashes of both new Python files matched tested files.
 
+## Stage 1A.6 target Mac integration evidence
+User-reported smoke test: all nine timeframe query counts matched and 15m cutoff test returned 0 rows before closure and 1 at closure. First 1m query 150.63 ms, subsequent nonempty queries 1.02–4.47 ms; these are individual small-query measurements, not controlled benchmarks. Lock-file pull blocked by an untracked local copy; resolve by comparing blob hashes, backing up the local copy, and fast-forwarding.
+
+## Stage 1A.7 implementation evidence
+Retrieved 42 official Binance USD-M futures trade-price klines in 14 requests, covering eight derived intervals and additional 15m/4h windows in Sep 2019, Jan 2020 and Sep 2026. Stored only exact-unit reference hashes and request metadata. Eight new synthetic validation tests passed in the isolated environment; source and test Git blob hashes match the tested files. Full partition verification, official comparison and repeated benchmarks must run on target Mac. Reference samples are not proof of correctness for every candle. No claim of matching Binance yet.
+
 ## Next
-Rerun the historical query smoke check with all three environment variables defined. The exact user-generated backend/uv.lock is committed; reviewed against pyproject.toml, with public PyPI sources and pinned Polars/runtime 1.35.2. Uploaded lock SHA-256: 57d6f8ff65789f2b476a32604644a30332ba83279f0913db4d02ed783086e1a3. Perform official Binance higher-timeframe comparisons, independent integrity review and full pipeline acceptance. No market engine, chart, strategies or ML yet.
+Resolve local lock-file conflict, pull latest code, run 65 tests and the offline validation CLI. Investigate any mismatches without altering canonical source data. Complete remaining Stage 1A.7 review and local configuration before Stage 1A.8 acceptance. No engine, chart, strategies or ML yet.

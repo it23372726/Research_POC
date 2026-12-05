@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased (Stage 1A.7)
+- Added 42 Binance higher-timeframe reference fingerprints covering all eight derived intervals.
+- Added offline sample comparison, independent minute reducer, full published partition verification and warm query benchmarks.
+- Added eight synthetic verification tests, passed in isolation; real-data validation pending.
+- Recorded successful Mac historical query smoke check.
+
 ## Unreleased (Stage 1A.6)
 - Added manifest-bound historical query service with explicit dataset fingerprints and as-of cutoff.
 - Added partition pruning, forward/backward keyset pagination, page limits and closed/complete filtering.
