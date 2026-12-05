@@ -9,7 +9,7 @@ Stage 0 complete; Stage 1A authorized. Public repository, native macOS ARM64 tar
 - [x] 1A.4 Canonical Parquet storage, manifest and fingerprint (target Mac verified).
 - [x] 1A.5 UTC timeframe aggregation (target Mac build and repeat verified).
 - [x] 1A.6 Historical query service (target Mac unit tests and real-data integration verified).
-- [ ] 1A.7 Full validation (offline reference verifier implemented; target Mac execution pending).
+- [ ] 1A.7 Full validation (65 tests and all partitions passed; one official OHLC discrepancy under investigation).
 - [ ] 1A.8 Acceptance checkpoint.
 
 ## Evidence
@@ -23,5 +23,8 @@ User-reported smoke test: all nine timeframe query counts matched and 15m cutoff
 ## Stage 1A.7 implementation evidence
 Retrieved 42 official Binance USD-M futures trade-price klines in 14 requests, covering eight derived intervals and additional 15m/4h windows in Sep 2019, Jan 2020 and Sep 2026. Stored only exact-unit reference hashes and request metadata. Eight new synthetic validation tests passed in the isolated environment; source and test Git blob hashes match the tested files. Full partition verification, official comparison and repeated benchmarks must run on target Mac. Reference samples are not proof of correctness for every candle. No claim of matching Binance yet.
 
+## Stage 1A.7 target Mac results
+User-reported 65/65 tests passed; lock-file conflict resolved and locked sync succeeded. 85 canonical and 680 derived partitions verified. 42/42 samples present, complete, activity and constituent agreement; 41/42 official OHLC agreement. The discrepant 4h sample is 2019-09-09 00:00 UTC. Fresh exchange queries reproduce the difference: 171 leading zero-trade minutes carry an old price, and active-only geometry matches the official 4h. See docs/ZERO_TRADE_REVIEW.md. Warm benchmark median range 1.976–4.639 ms, max 6.344 ms, 10 repetitions per case; 4h requests returned 198 rows rather than 1500.
+
 ## Next
-Resolve local lock-file conflict, pull latest code, run 65 tests and the offline validation CLI. Investigate any mismatches without altering canonical source data. Complete remaining Stage 1A.7 review and local configuration before Stage 1A.8 acceptance. No engine, chart, strategies or ML yet.
+Run zero_trade_audit on target Mac, compare additional official samples, decide and validate a versioned aggregation policy. Do not change raw data or overwrite existing versions. Persistent local configuration and acceptance checkpoint remain pending. No engine, chart, strategies or ML yet.

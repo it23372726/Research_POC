@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased (Stage 1A.7 discrepancy review)
+- Recorded Mac results: 65 tests, all 765 partition checks, 41/42 OHLC matches and 42/42 activity and constituent matches.
+- Independently reproduced a zero-trade carry-price discrepancy in the early 2019 4h history.
+- Added read-only full-history zero-trade diagnostic and five passing isolated unit tests. Target integration pending. No aggregation policy change.
+
 ## Unreleased (Stage 1A.7)
 - Added 42 Binance higher-timeframe reference fingerprints covering all eight derived intervals.
 - Added offline sample comparison, independent minute reducer, full published partition verification and warm query benchmarks.
