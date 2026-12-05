@@ -21,3 +21,6 @@ PYTHONPATH=src uv run --locked python -m research_poc.market_data.source_crossch
 ```
 
 Direct network execution and new diagnostic tests are pending; no claim of successful execution. If curl fails, retain the error, do not disable TLS. Use the report to determine whether a versioned trade-aware policy can be validated or whether source data need separate revision tracking. Stage 1A acceptance remains open.
+
+## Diagnostic correction
+Initial target execution stopped on unexpected Binance response time bounds. Review identified an unaligned 30m request in the August 2025 case (06:15–06:45 UTC). The actual failing request was not recorded by the original exception. The revised code expands each case to the common UTC interval grid (August case: 06:00–07:00 UTC), retains the original requested bounds in the report, rejects unaligned requests before networking and includes interval and timestamps in response errors. Missing rows remain missing; invalid timestamps are not silently accepted. Eight mocked regression tests added, execution pending. Rerun the 78-test suite and direct cross-check. No dataset or aggregation policy change.

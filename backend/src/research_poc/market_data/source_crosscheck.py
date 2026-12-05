@@ -6,6 +6,7 @@ No raw or processed data is written. No credentials are required.
 import argparse
 import hashlib
 import json
+from math import lcm
 from pathlib import Path
 import subprocess
 from urllib.parse import urlencode
@@ -44,22 +45,38 @@ def normalize(row):
     return {k: parse_units(row[i], n) for k, i, n in zip(FIELDS, indices, scales)}
 
 
+def aligned_window(start, end, intervals):
+    """Expand a diagnostic window to full UTC buckets for all its intervals."""
+    if type(start) is not int or type(end) is not int or not 0 <= start < end:
+        raise ValueError("invalid diagnostic window")
+    intervals = tuple(intervals)
+    if not intervals or any(tf not in WIDTHS for tf in intervals):
+        raise ValueError("invalid diagnostic intervals")
+    width = lcm(*(WIDTHS[tf] * M for tf in intervals))
+    return start // width * width, (end + width - 1) // width * width
+
+
 def api_rows(tf, start, end):
     width = WIDTHS[tf] * M
+    context = f"{tf} [{start}, {end}) UTC ms"
+    if not 0 <= start < end or start % width or end % width:
+        raise ValueError(f"unaligned Binance request: {context}")
+    if not 1 <= (end-start)//width <= 1500:
+        raise ValueError(f"invalid Binance request limit: {context}")
     query = urlencode(dict(symbol="BTCUSDT", interval=tf, startTime=start,
                            endTime=end-1, limit=(end-start)//width))
     payload = fetch(ENDPOINT + "?" + query)
     body = json.loads(payload)
     if not isinstance(body, list):
-        raise ValueError("non-array Binance response")
+        raise ValueError(f"non-array Binance response: {context}")
     rows = [normalize(row) for row in body]
     times = [row["open_time_ms"] for row in rows]
-    if times != sorted(set(times)) or any(
-        not start <= r["open_time_ms"] < end
-        or (r["open_time_ms"] - start) % width
-        or r["close_time_ms"] != r["open_time_ms"] + width - 1 for r in rows
-    ):
-        raise ValueError("unexpected Binance response time bounds")
+    if times != sorted(set(times)):
+        raise ValueError(f"duplicate or unordered Binance response: {context}")
+    for row in rows:
+        t, close = row["open_time_ms"], row["close_time_ms"]
+        if not start <= t < end or t % width or close != t + width - 1:
+            raise ValueError(f"unexpected Binance response time bounds: {context}; open={t}, close={close}")
     return rows, hashlib.sha256(payload).hexdigest()
 
 
@@ -109,12 +126,14 @@ def inspect_bucket(start, end, local, remote, official):
 def audit(root, canonical_key, derived_key):
     store = HistoryStore(root, canonical_key, derived_key)
     results = []
-    for label, start, count, intervals in CASES:
-        end = start + count*M
+    for label, requested_start, count, intervals in CASES:
+        requested_end = requested_start + count*M
+        start, end = aligned_window(requested_start, requested_end, intervals)
         local = store.query("1m", start_ms=start, end_ms=end, as_of_ms=end,
                             direction="forward", limit=5000)["rows"]
         remote, digest = api_rows("1m", start, end)
-        result = dict(case=label, start_ms=start, end_ms=end, minute_response_sha256=digest,
+        result = dict(case=label, requested_start_ms=requested_start, requested_end_ms=requested_end,
+                      start_ms=start, end_ms=end, minute_response_sha256=digest,
                       minutes=compare_rows(local, remote), intervals={})
         for tf in intervals:
             width = WIDTHS[tf]*M

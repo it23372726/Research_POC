@@ -28,3 +28,6 @@ User-reported 65/65 tests passed; lock-file conflict resolved and locked sync su
 
 ## Next
 Target Mac passed all 70 tests. Zero-trade diagnostic confirms 712 inactive minutes and 70 price-changing buckets across timeframes. Additional connector reference results conflict internally for the October 2024 window. Run the direct source cross-check described in docs/ZERO_TRADE_FOLLOWUP.md before deciding a versioned aggregation policy. Do not change raw data or overwrite existing versions. Persistent local configuration and acceptance checkpoint remain pending. No engine, chart, strategies or ML yet.
+
+## Cross-check correction
+Initial direct diagnostic failed with a timestamp-bound exception. Identified an unaligned August 2025 30m request; fixed shared UTC window alignment and added contextual errors and eight regression tests. Target execution pending. Stage 1A.7 remains open.
