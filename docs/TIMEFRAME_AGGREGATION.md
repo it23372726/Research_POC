@@ -1,5 +1,7 @@
 # Stage 1A.5: deterministic timeframe aggregation
 
+**Version 1 reference documentation.** Version 2 is now the default, uses active-trade OHLC where trades exist, and retains all observed slots. See [consolidated checkpoint](STAGE1A_CHECKPOINT.md). The v1 command below explicitly selects version 1.
+
 ## Semantics (aggregation version 1)
 
 Supported derived intervals: 5m, 15m, 30m, 1h, 2h, 4h, 1d, 1w. Fixed UTC boundaries, with weekly intervals anchored to Monday 00:00 UTC. Official exchange comparison remains pending. All intervals are calculated directly from validated canonical 1m candles in a single pass; month partition boundaries do not reset aggregators.
@@ -25,7 +27,7 @@ From backend/ with an already generated lock:
 
 ```sh
 uv run --locked python -m unittest discover -s tests -v
-PYTHONPATH=src uv run --locked python -m research_poc.storage.derived --dataset-root "$DATASET_ROOT" --dataset-fingerprint "$CANONICAL_FINGERPRINT"
+PYTHONPATH=src uv run --locked python -m research_poc.storage.derived --dataset-root "$DATASET_ROOT" --dataset-fingerprint "$CANONICAL_FINGERPRINT" --aggregation-version 1
 ```
 
 Run the build twice and compare derived fingerprints; the second should report reused=true. Keep all generated datasets outside Git.

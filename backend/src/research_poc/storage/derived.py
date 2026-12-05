@@ -154,7 +154,8 @@ def verify_existing(directory, identity, codec):
             raise ValueError(f"published derived logical mismatch: {expected['file']}")
 
 
-def build_derived(root, parent_key, parent_codec=None, codec=None):
+def build_derived(root, parent_key, parent_codec=None, codec=None, *,
+                  aggregation_version=AGGREGATION_VERSION):
     if not re.fullmatch(r"[0-9a-f]{64}", parent_key):
         raise ValueError("invalid parent fingerprint")
     root = root.resolve(strict=True)
@@ -172,7 +173,8 @@ def build_derived(root, parent_key, parent_codec=None, codec=None):
         staging = Path(temp)
         sinks = {tf: Sink(staging, tf, codec) for tf in INTERVALS}
         for tf, candle in aggregate_many(parent_candles(parent, manifest, parent_codec), INTERVALS,
-                                         cutoff_ms=cutoff, include_open=True):
+                                         cutoff_ms=cutoff, include_open=True,
+                                         aggregation_version=aggregation_version):
             sinks[tf].accept(candle)
         logical, physical, summary = [], [], {}
         for tf, sink in sinks.items():
@@ -184,7 +186,7 @@ def build_derived(root, parent_key, parent_codec=None, codec=None):
             totals = {k: sum(p[k] for p in sink.logical) for k in ("rows", "closed_rows", "complete_rows", "input_rows")}
             summary[tf] = {**totals, "incomplete_rows": totals["rows"] - totals["complete_rows"],
                            "partitions": len(sink.logical)}
-        identity = {"aggregation_version": AGGREGATION_VERSION, "parent_fingerprint": parent_key,
+        identity = {"aggregation_version": aggregation_version, "parent_fingerprint": parent_key,
                     "cutoff_ms": cutoff, "intervals": dict(INTERVALS), "columns": list(COLUMNS),
                     "row_encoding": "signed int64 big-endian, followed by two boolean bytes",
                     "partitions": logical}
@@ -201,15 +203,17 @@ def build_derived(root, parent_key, parent_codec=None, codec=None):
             (staging / "manifest.json").write_bytes(json_bytes(result) + b"\n")
             staging.rename(final)
         return {"parent_fingerprint": parent_key, "dataset_fingerprint": key, "directory": str(final),
-                "cutoff_ms": cutoff, "timeframes": summary, "reused": reused}
+                "cutoff_ms": cutoff, "aggregation_version": aggregation_version, "timeframes": summary, "reused": reused}
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dataset-root", type=Path, required=True)
     parser.add_argument("--dataset-fingerprint", required=True)
+    parser.add_argument("--aggregation-version", type=int, choices=(1, 2), default=AGGREGATION_VERSION)
     args = parser.parse_args()
-    print(json.dumps(build_derived(args.dataset_root, args.dataset_fingerprint), indent=2))
+    print(json.dumps(build_derived(args.dataset_root, args.dataset_fingerprint,
+                                   aggregation_version=args.aggregation_version), indent=2))
 
 
 if __name__ == "__main__":

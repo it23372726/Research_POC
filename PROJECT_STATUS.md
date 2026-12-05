@@ -1,33 +1,29 @@
 # Project status
 
-Stage 0 complete; Stage 1A authorized. Public repository, native macOS ARM64 target.
+Stage 0 complete. Stage 1A authorized. Public repository, native macOS ARM64 target.
 
-## Stage 1A milestones
-- [x] 1A.1 Initial repository and runtime pins.
-- [x] 1A.2 Canonical 1m candle contract and precision audit.
-- [x] 1A.3 Historical source ingestion and coverage audit (target Mac verified).
-- [x] 1A.4 Canonical Parquet storage, manifest and fingerprint (target Mac verified).
-- [x] 1A.5 UTC timeframe aggregation (target Mac build and repeat verified).
-- [x] 1A.6 Historical query service (target Mac unit tests and real-data integration verified).
-- [ ] 1A.7 Full validation (65 tests and all partitions passed; one official OHLC discrepancy under investigation).
-- [ ] 1A.8 Acceptance checkpoint.
+## Stage 1A
+- [x] 1A.1 Repository and runtime pins.
+- [x] 1A.2 Exact canonical candle contract.
+- [x] 1A.3 Source ingestion and coverage audit (target Mac verified).
+- [x] 1A.4 Canonical Parquet, manifest and fingerprint (target Mac verified).
+- [ ] 1A.5 Versioned UTC aggregation (v1 Mac verified; v2 full raw logical run verified, target Parquet pending).
+- [x] 1A.6 Bounded historical query service (v1 target Mac verified; v2 and configured inspection pending target).
+- [ ] 1A.7 Full validation (v2 geometry passes independently; unresolved archive/API source disagreements).
+- [ ] 1A.8 Final acceptance checkpoint (pending source review and target batch).
 
 ## Evidence
-Target Mac: 45 tests passed without skips. Canonical build: 3,714,122 rows, 85 partitions, one known gap (2019-09-08 19:00 UTC), 712 zero-volume candles. Canonical fingerprint: 4d985c1c093ead39be100f0931196495ee2c1e33f426bceb086380c62ed0d265. Derived build: all eight timeframes matched expected counts, each accounted for all parent rows; 85 partitions per timeframe. Derived fingerprint: 45815707afbb13a9f6dd9a957c02427b12d28c9b3e029d2c7d4f38ec35581bab. Both builds reproduced their fingerprints and verified existing outputs on repeat. Reported combined processed size 205M. Evidence supplied by user terminal output, not a remote execution on the Mac.
 
-Stage 1A.6: 12 new isolated Linux Python 3.13.5 tests executed, 11 passed, 1 skipped (Polars unavailable). Synthetic partition reader tests cover paging, cutoff, incomplete flags, selected-file corruption, manifest identity, and input validation. User-reported target macOS run: all 57 tests passed without skips, including actual Polars query test. Real-data smoke check stopped before store construction because DATASET_ROOT was absent from the current shell environment; rerun after exporting dataset root and both fingerprints. Git blob hashes of both new Python files matched tested files.
+Target Mac: 78 tests passed and direct source cross-check completed at f2905bf. Canonical baseline 3,714,122 observed rows, 85 partitions, one missing minute 2019-09-08 19:00 UTC, 712 zero-trade minutes. Canonical fingerprint 4d985c1c093ead39be100f0931196495ee2c1e33f426bceb086380c62ed0d265. V1 derived fingerprint 45815707afbb13a9f6dd9a957c02427b12d28c9b3e029d2c7d4f38ec35581bab. Earlier 765/765 partition integrity checks; query smoke tests passed for all nine intervals and 15m availability boundary. Warm median 1.976–4.639 ms, worst 6.344 ms; 4h pages contained 198 rows.
 
-## Stage 1A.6 target Mac integration evidence
-User-reported smoke test: all nine timeframe query counts matched and 15m cutoff test returned 0 rows before closure and 1 at closure. First 1m query 150.63 ms, subsequent nonempty queries 1.02–4.47 ms; these are individual small-query measurements, not controlled benchmarks. Lock-file pull blocked by an untracked local copy; resolve by comparing blob hashes, backing up the local copy, and fast-forwarding.
+Direct cross-check report SHA-256 1966951278191b93112bd928c9609b550fcdd92fa83e70e18dc48130db49857f: local and REST 1m match all 240 minutes of the 2019 launch window and all 60 minutes of the August 2025 window; 46/240 differences in November 2023, 75/240 in October 2024; latter also has inconsistent official higher-timeframe responses. Three current published archive checksums match local archives. Do not silently treat the direct REST response as authoritative or replace canonical source data.
 
-## Stage 1A.7 implementation evidence
-Retrieved 42 official Binance USD-M futures trade-price klines in 14 requests, covering eight derived intervals and additional 15m/4h windows in Sep 2019, Jan 2020 and Sep 2026. Stored only exact-unit reference hashes and request metadata. Eight new synthetic validation tests passed in the isolated environment; source and test Git blob hashes match the tested files. Full partition verification, official comparison and repeated benchmarks must run on target Mac. Reference samples are not proof of correctness for every candle. No claim of matching Binance yet.
+## Batched v2 implementation
 
-## Stage 1A.7 target Mac results
-User-reported 65/65 tests passed; lock-file conflict resolved and locked sync succeeded. 85 canonical and 680 derived partitions verified. 42/42 samples present, complete, activity and constituent agreement; 41/42 official OHLC agreement. The discrepant 4h sample is 2019-09-09 00:00 UTC. Fresh exchange queries reproduce the difference: 171 leading zero-trade minutes carry an old price, and active-only geometry matches the official 4h. See docs/ZERO_TRADE_REVIEW.md. Warm benchmark median range 1.976–4.639 ms, max 6.344 ms, 10 repetitions per case; 4h requests returned 198 rows rather than 1500.
+V2 active-trade price geometry with all-inactive observed-price fallback, keeping all source rows, activity sums, completeness and nominal boundaries. V1 remains explicitly selectable. Independent Linux raw-file computation using byte-identical committed aggregation and Candle1m modules verified all 196 accompanying source hashes, reproduced v1 fingerprint exactly, and computed v2 logical fingerprint 8c713e899e1308bb3b58c9e1bcd665f1bceebaf9c6264c75039a41e8b203a511. All eight timeframe counts and constituent accounting unchanged; 70 OHLC changes and one provenance-only change, 169 entirely inactive buckets. V2 matches all original 42 official reference hashes and all 41 additional consistent-window reference candles (one overlap between sets). Seven new trade-geometry tests passed in isolated Python 3.13.5 using the exact aggregation and domain modules and extracted independent reducer. Actual Polars serialization and remaining 12 new test cases pending target Mac; total expected 97 tests. No canonical source changes.
+
+A single checkpoint command now builds and repeats v2, checks the independent fingerprint, verifies partitions and both reference sets, benchmarks queries, checks all contiguous zero-trade runs against direct REST and rechecks disputed complete 4h windows at 1m/15m/4h resolutions. Separate source-quality evidence and persistent local inspection configuration are written outside Git. Known disputed windows remain explicitly unresolved, even if later minute requests agree. Configured inspection returns retrospective quality annotations separately from candle data; not a research acceptance gate or engine input.
 
 ## Next
-Target Mac passed all 70 tests. Zero-trade diagnostic confirms 712 inactive minutes and 70 price-changing buckets across timeframes. Additional connector reference results conflict internally for the October 2024 window. Run the direct source cross-check described in docs/ZERO_TRADE_FOLLOWUP.md before deciding a versioned aggregation policy. Do not change raw data or overwrite existing versions. Persistent local configuration and acceptance checkpoint remain pending. No engine, chart, strategies or ML yet.
 
-## Cross-check correction
-Initial direct diagnostic failed with a timestamp-bound exception. Identified an unaligned August 2025 30m request; fixed shared UTC window alignment and added contextual errors and eight regression tests. Target execution pending. Stage 1A.7 remains open.
+Run the 97-test suite and consolidated checkpoint from backend/ as described in docs/STAGE1A_CHECKPOINT.md. Review the one resulting local report and choose a defensible source-revision or quarantine policy; no automatic correction. Source discrepancies block final research-grade acceptance, but do not require rebuilding the canonical baseline to inspect the data. No chart, market engine, strategy or ML implementation yet.

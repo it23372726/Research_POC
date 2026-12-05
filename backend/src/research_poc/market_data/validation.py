@@ -36,7 +36,7 @@ def minute_rows(store, start, end):
         cursor = next_cursor
 
 
-def reduce_minutes(rows, start, end):
+def reduce_minutes(rows, start, end, aggregation_version=2):
     """Independent simple reference reducer, not the production aggregator."""
     rows = list(rows)
     if not rows:
@@ -44,14 +44,17 @@ def reduce_minutes(rows, start, end):
     times = [r["open_time_ms"] for r in rows]
     if times != sorted(set(times)) or any(t % M or not start <= t < end for t in times):
         raise ValueError("invalid constituent minute timestamps")
-    high = max(rows, key=lambda r: r["high_price_units"])
-    low = min(rows, key=lambda r: r["low_price_units"])
+    if type(aggregation_version) is not int or aggregation_version not in (1, 2):
+        raise ValueError("unsupported aggregation version")
+    price_rows = ([r for r in rows if r["trade_count"] > 0] or rows) if aggregation_version == 2 else rows
+    high = max(price_rows, key=lambda r: r["high_price_units"])
+    low = min(price_rows, key=lambda r: r["low_price_units"])
     n = (end - start) // M
     return {"open_time_ms": start, "close_time_ms": end-1, "available_at_ms": end,
-            "open_price_units": rows[0]["open_price_units"],
+            "open_price_units": price_rows[0]["open_price_units"],
             "high_price_units": high["high_price_units"],
             "low_price_units": low["low_price_units"],
-            "close_price_units": rows[-1]["close_price_units"],
+            "close_price_units": price_rows[-1]["close_price_units"],
             **{name: sum(r[name] for r in rows) for name in ACTIVITY_FIELDS},
             "high_source_ms": high["open_time_ms"], "low_source_ms": low["open_time_ms"],
             "first_input_ms": times[0], "last_input_ms": times[-1],
@@ -81,7 +84,8 @@ def compare_references(store, fixture):
                 raise ValueError("duplicate reference sample")
             seen.add((tf, t))
             row = actual.get(t)
-            expected = reduce_minutes(minute_rows(store, t, t+width), t, t+width)
+            expected = reduce_minutes(minute_rows(store, t, t+width), t, t+width,
+                                      getattr(store, "aggregation_version", 2))
             result = {"interval": tf, "open_time_ms": t, "present": row is not None,
                       "complete": bool(row and row["is_complete"]), "prices_match": False,
                       "activity_matches": False, "constituents_match": False, "differing_fields": []}

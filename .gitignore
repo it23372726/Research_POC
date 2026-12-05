@@ -57,3 +57,8 @@ coverage/
 # Local historical JSON and audit outputs
 BTCUSDT-1m-*.json
 source_audit.json
+# Local data review reports and configuration
+source_crosscheck.json
+zero_trade_audit.json
+stage1a_checkpoint.json
+config/dataset.local.json

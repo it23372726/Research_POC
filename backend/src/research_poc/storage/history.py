@@ -45,7 +45,7 @@ def _manifest(directory, key, derived):
     if identity["columns"] != list(columns) or manifest["storage"]["format"] != "parquet":
         raise ValueError("unsupported column schema or storage")
     if derived:
-        if identity["aggregation_version"] != 1 or identity["intervals"] != INTERVALS:
+        if type(identity["aggregation_version"]) is not int or identity["aggregation_version"] not in (1, 2) or identity["intervals"] != INTERVALS:
             raise ValueError("unsupported aggregation policy")
     elif identity["manifest_version"] != 1 or identity["audit"]["schema_version"] != 1:
         raise ValueError("unsupported canonical schema")
@@ -112,9 +112,11 @@ class HistoryStore:
         self.cutoff = audit["last_ms"] + MINUTE_MS
         self.canonical_dir = canonical
         self.derived_parts = {}
+        self.aggregation_version = None
         if self.derived_key is not None:
             self.derived_dir = root / "processed/derived" / self.canonical_key / self.derived_key
             ident, self.derived_parts = _manifest(self.derived_dir, self.derived_key, True)
+            self.aggregation_version = ident["aggregation_version"]
             if ident["parent_fingerprint"] != self.canonical_key or ident["cutoff_ms"] != self.cutoff:
                 raise ValueError("derived parent or cutoff mismatch")
         self.reader = ParquetReader() if reader is None else reader
@@ -182,6 +184,7 @@ class HistoryStore:
         if direction == "backward":
             rows.reverse()
         return {"interval": interval, "dataset_fingerprint": self.derived_key if derived else self.canonical_key,
+                "aggregation_version": self.aggregation_version if derived else None,
                 "as_of_ms": cutoff, "rows": rows, "has_more": has_more,
                 "next_cursor_ms": next_cursor, "partitions_read": scanned}
 

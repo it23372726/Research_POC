@@ -5,7 +5,8 @@ from types import MappingProxyType
 
 from research_poc.core.candles import Candle1m, MAX_INT64, MINUTE_MS
 
-AGGREGATION_VERSION = 1
+AGGREGATION_VERSION = 2
+SUPPORTED_AGGREGATION_VERSIONS = (1, 2)
 INTERVALS = MappingProxyType({"5m": 5, "15m": 15, "30m": 30, "1h": 60,
                               "2h": 120, "4h": 240, "1d": 1440, "1w": 10080})
 WEEK_ORIGIN_MS = 4 * 1440 * MINUTE_MS  # Monday 1970-01-05 00:00 UTC
@@ -44,13 +45,15 @@ class AggregatedCandle:
 class _Accumulator:
     __slots__ = ("start", "end", "expected", "first", "last", "high", "low",
                  "high_time", "low_time", "count", "base", "quote", "trades",
-                 "taker_base", "taker_quote")
+                 "taker_base", "taker_quote", "version", "price_first", "price_last", "has_trade")
 
-    def __init__(self, candle: Candle1m, interval: str):
+    def __init__(self, candle: Candle1m, interval: str, version: int):
         self.start = bucket_open(candle.open_time_ms, interval)
         self.expected = INTERVALS[interval]
         self.end = self.start + self.expected * MINUTE_MS
-        self.first = self.last = candle
+        self.version = version
+        self.first = self.last = self.price_first = self.price_last = candle
+        self.has_trade = False
         self.high, self.low = candle.high_price_units, candle.low_price_units
         self.high_time = self.low_time = candle.open_time_ms
         self.count = 0
@@ -60,11 +63,20 @@ class _Accumulator:
     def add(self, candle: Candle1m) -> None:
         self.last = candle
         self.count += 1
-        # Strict comparisons preserve the first observed minute on equal wicks.
-        if candle.high_price_units > self.high:
-            self.high, self.high_time = candle.high_price_units, candle.open_time_ms
-        if candle.low_price_units < self.low:
-            self.low, self.low_time = candle.low_price_units, candle.open_time_ms
+        active = candle.trade_count > 0
+        if self.version == 2 and active and not self.has_trade:
+            # The first traded minute supersedes provisional carried-price geometry.
+            self.price_first = self.price_last = candle
+            self.high, self.low = candle.high_price_units, candle.low_price_units
+            self.high_time = self.low_time = candle.open_time_ms
+        elif self.version == 1 or active or not self.has_trade:
+            self.price_last = candle
+            # Strict comparisons preserve earliest eligible wick provenance.
+            if candle.high_price_units > self.high:
+                self.high, self.high_time = candle.high_price_units, candle.open_time_ms
+            if candle.low_price_units < self.low:
+                self.low, self.low_time = candle.low_price_units, candle.open_time_ms
+        self.has_trade |= active
         self.base += candle.base_volume_units
         self.quote += candle.quote_volume_units
         self.trades += candle.trade_count
@@ -77,8 +89,8 @@ class _Accumulator:
             raise ValueError("aggregate exceeds int64")
         closed = self.end <= cutoff_ms
         return AggregatedCandle(
-            self.start, self.end - 1, self.end, self.first.open_price_units,
-            self.high, self.low, self.last.close_price_units, self.base, self.quote,
+            self.start, self.end - 1, self.end, self.price_first.open_price_units,
+            self.high, self.low, self.price_last.close_price_units, self.base, self.quote,
             self.trades, self.taker_base, self.taker_quote, self.first.open_time_ms,
             self.last.open_time_ms, self.high_time, self.low_time, self.count,
             self.expected, closed, closed and self.count == self.expected,
@@ -86,15 +98,21 @@ class _Accumulator:
 
 
 def aggregate_many(candles: Iterable[Candle1m], intervals: Iterable[str], *,
-                   cutoff_ms: int, include_open: bool = False
+                   cutoff_ms: int, include_open: bool = False,
+                   aggregation_version: int = AGGREGATION_VERSION
                    ) -> Iterator[tuple[str, AggregatedCandle]]:
     """One pass, one accumulator per interval; never fabricate empty buckets.
 
     Only minute candles available at cutoff are consumed into aggregates.
     With include_open=True, the final observed partial bucket is emitted as
     nonclosed and incomplete. A closed bucket with missing slots is incomplete.
-    Equal wick ties refer to the earliest contributing minute, not tick time.
+    V1 uses all observed minutes. V2 uses traded minutes for OHLC when any
+    trades exist, otherwise observed carry geometry. Coverage and activity sums
+    always include all observed minutes. Equal wick ties use earliest eligible
+    minute, not tick time. Zero-trade bucket geometry is not traded geometry.
     """
+    if type(aggregation_version) is not int or aggregation_version not in SUPPORTED_AGGREGATION_VERSIONS:
+        raise ValueError("unsupported aggregation version")
     selected = tuple(intervals)
     if not selected or len(set(selected)) != len(selected) or any(t not in INTERVALS for t in selected):
         raise ValueError("invalid or duplicate intervals")
@@ -114,7 +132,7 @@ def aggregate_many(candles: Iterable[Candle1m], intervals: Iterable[str], *,
             if state is None or t >= state.end:
                 if state is not None:
                     yield interval, state.finish(cutoff_ms)
-                states[interval] = _Accumulator(candle, interval)
+                states[interval] = _Accumulator(candle, interval, aggregation_version)
             else:
                 state.add(candle)
     for interval in selected:

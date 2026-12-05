@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased (Stage 1A batched v2 checkpoint)
+- Added versioned trade-aware OHLC and wick provenance, preserving v1 reproducibility and all coverage/activity fields.
+- Verified full raw logical aggregation for v1 and v2; v2 matched 42 original and 41 additional reference candles.
+- Added consolidated build/reuse, partition verification, reference checks, benchmarks and full zero-trade-run direct source-quality audit.
+- Added source disagreement classifications at 1m/15m/4h, immutable-by-convention evidence reports and persistent local inspection configuration.
+- Added 19 tests; seven geometry tests passed in isolation, remaining 12 and target full batch pending.
+- Preserved raw and canonical data; source discrepancies remain unresolved.
+
 ## Unreleased (Stage 1A.7 discrepancy review)
 - Recorded Mac results: 65 tests, all 765 partition checks, 41/42 OHLC matches and 42/42 activity and constituent matches.
 - Independently reproduced a zero-trade carry-price discrepancy in the early 2019 4h history.

@@ -31,3 +31,6 @@ At 2024-05-01 00:15 UTC, exactly the 00:00 15m candle is eligible in the request
 
 ## Validation
 Target Mac aggregation evidence: 45 tests passed; all derived counts and repeated fingerprint matched. New query tests: 11 passed in isolated Linux Python 3.13.5; actual Polars predicate and limit test skipped because Polars unavailable. Target Mac passed all 57 tests (including real Polars). Real-data query smoke check pending: the initial attempt stopped at a missing DATASET_ROOT environment variable. No new runtime dependency or dataset rebuild needed.
+
+## Versioned inspection
+HistoryStore accepts both v1 and v2 derived manifests and exposes the selected aggregation version. The optional configured inspection wrapper verifies checkpoint evidence and returns retrospective quality annotations separately. See [consolidated checkpoint](STAGE1A_CHECKPOINT.md).
