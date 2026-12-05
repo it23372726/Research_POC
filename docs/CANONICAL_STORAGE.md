@@ -1,4 +1,4 @@
-# Stage 1A.4 canonical storage (verification pending)
+# Stage 1A.4 canonical storage
 
 The builder uses the source audit callback to consume already verified candles in order, accumulating at most one UTC calendar month of canonical records. Output is local, outside Git:
 
@@ -18,14 +18,13 @@ Each partition is written to temporary staging and read back with exact schema a
 From backend/:
 
 ```sh
-uv lock
 uv sync --locked --python 3.12.16
 uv run --locked python -m unittest discover -s tests -v
 PYTHONPATH=src uv run --locked python -m research_poc.storage.canonical --dataset-root "$DATASET_ROOT"
 ```
 
-Run the final command twice: the fingerprint should be identical and the second run should report reused=true. It deliberately re-audits and stages the raw dataset before checking the existing version. Keep the generated uv.lock in Git after checking it contains only intended public dependency sources.
+Run the final command twice: the fingerprint should be identical and the second run should report reused=true. It deliberately re-audits and stages the raw dataset before checking the existing version. Use the committed uv.lock, which was reviewed for the intended public dependency sources.
 
 ## Evidence and outstanding checks
 
-Stage 1A.3 verified on target Mac: 23 tests and full source audit match the baseline. Stage 1A.4 isolated Linux Python 3.13.5: 29 tests passed, one actual Parquet test skipped (PyPI DNS unavailable). The six transaction/fingerprint tests use a synthetic codec and synthetic fixtures, not real Parquet. The actual Polars schema/round-trip test, dependency lock, full Parquet build, repeated-build verification and target Mac run remain pending. No aggregation, query service or engine yet.
+Stage 1A.3 verified on target Mac: 23 tests and full source audit match the baseline. Stage 1A.4 isolated Linux Python 3.13.5: 29 tests passed, one actual Parquet test skipped (PyPI DNS unavailable). The six transaction/fingerprint tests use a synthetic codec and synthetic fixtures, not real Parquet. Target Mac subsequently passed all 30 tests, built 85 partitions with 3,714,122 rows, and verified reuse with identical fingerprint. The reviewed user-generated uv.lock is now committed. No aggregation, query service or engine yet.

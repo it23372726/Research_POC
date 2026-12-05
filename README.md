@@ -11,12 +11,11 @@ Target: native macOS ARM64, uv-managed Python 3.12.16, Node.js 24.23.0 (frontend
 ```sh
 uv python install 3.12.16
 cd backend
-uv lock
 uv sync --locked --python 3.12.16
 uv run --locked python -m unittest discover -s tests -v
 ```
 
-Polars 1.35.2 is the first runtime dependency. The initial uv.lock must be generated and reviewed on a network-enabled development machine; once committed, use locked sync for reproducibility. Keep the raw dataset outside the repository. Set DATASET_ROOT in your shell, then follow the canonical storage guide.
+Polars 1.35.2 is the first runtime dependency. The reviewed uv.lock is committed; use locked sync for reproducibility. Keep the raw dataset outside the repository. Set DATASET_ROOT in each new shell session, then follow the canonical storage guide. Historical queries additionally require the selected canonical and derived fingerprints.
 
 ## Public repository hygiene
 Do not commit raw archives, derived data, private research documents, credentials, logs, local paths or unpublished reference scripts. Review staged changes before committing. See [data policy](docs/DATA_POLICY.md).

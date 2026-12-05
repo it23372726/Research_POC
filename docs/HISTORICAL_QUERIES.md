@@ -16,7 +16,7 @@ HistoryStore is a local, read-only Python service, not an HTTP API. It explicitl
 Manifest bounds prune unrelated partitions. Scan eligible partitions in requested direction, filter and limit using lazy Polars scans, and stop after finding one extra eligible row. Responses are bounded; a query with few matching rows may inspect many partitions. Selected file hashes require reading bytes, and a single scan can process a monthly partition internally. No full-dataset materialization or unbounded in-memory cache. No latency benchmark yet. Physical checksums are stored separately from logical identity; this reader trusts the published local manifest and does not recompute every partition's logical row hash on each query. Full logical verification remains the responsibility of build/acceptance checks; concurrent mutation of dataset files is unsupported.
 
 ## CLI example
-From backend/:
+From backend/. Set DATASET_ROOT, CANONICAL_FINGERPRINT and DERIVED_FINGERPRINT in the current terminal session before running this command; shell exports do not persist across new sessions.
 
 ```sh
 PYTHONPATH=src uv run --locked python -m research_poc.storage.history \
@@ -30,4 +30,4 @@ PYTHONPATH=src uv run --locked python -m research_poc.storage.history \
 At 2024-05-01 00:15 UTC, exactly the 00:00 15m candle is eligible in the requested range. One millisecond earlier, none is eligible. Canonical 1m queries may omit the derived fingerprint. Use --direction forward or backward and --cursor-ms for paging.
 
 ## Validation
-Target Mac aggregation evidence: 45 tests passed; all derived counts and repeated fingerprint matched. New query tests: 11 passed in isolated Linux Python 3.13.5; actual Polars predicate and limit test skipped because Polars unavailable. Target 57-test suite and real-data query smoke checks pending. No new runtime dependency or dataset rebuild needed.
+Target Mac aggregation evidence: 45 tests passed; all derived counts and repeated fingerprint matched. New query tests: 11 passed in isolated Linux Python 3.13.5; actual Polars predicate and limit test skipped because Polars unavailable. Target Mac passed all 57 tests (including real Polars). Real-data query smoke check pending: the initial attempt stopped at a missing DATASET_ROOT environment variable. No new runtime dependency or dataset rebuild needed.

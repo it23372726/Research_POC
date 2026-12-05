@@ -5,6 +5,8 @@
 - Added partition pruning, forward/backward keyset pagination, page limits and closed/complete filtering.
 - Added 12 new query tests: 11 passed with synthetic fixtures, actual Polars query test skipped in isolated Linux.
 - Recorded successful target Mac aggregation builds and stable derived fingerprint.
+- Target Mac subsequently passed all 57 unit tests; real-data query smoke check pending shell configuration.
+- Committed the exact user-generated Python dependency lock after review.
 
 ## Unreleased (Stage 1A.5)
 - Added single-pass deterministic UTC aggregation for eight derived timeframes.
@@ -16,7 +18,7 @@
 - Added monthly canonical Parquet builder and exact Int64 schema.
 - Added logical row digests, provenance-bound dataset fingerprint and physical partition hashes.
 - Added staged publication and verified reuse; no gap filling.
-- Pinned Polars 1.35.2. Target Mac verified all 30 tests, full 85-partition build and identical fingerprint on reuse. uv.lock locally generated, awaiting commit.
+- Pinned Polars 1.35.2. Target Mac verified all 30 tests, full 85-partition build and identical fingerprint on reuse. uv.lock subsequently reviewed and committed.
 
 ## Unreleased (Stage 1A.3)
 - Added strict source inventory, verified CSV and JSON adapters, gap audit and provenance.
