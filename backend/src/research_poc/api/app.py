@@ -90,7 +90,7 @@ def create_app(inspection=None):
             raise HTTPException(503, "Developing candle query failed.") from None
 
     @app.get("/api/engine")
-    def engine(engine_id: Literal["diagnostic-range", "diagnostic-close", "reference15-candidate", "reference15-history"],
+    def engine(engine_id: Literal["diagnostic-range", "diagnostic-close", "reference15-candidate", "reference15-history", "reference15-primary4"],
                start_ms: int = Query(ge=0, le=MAX_SAFE_JS_INT),
                end_ms: int = Query(ge=0, le=MAX_SAFE_JS_INT),
                as_of_ms: int = Query(ge=0, le=MAX_SAFE_JS_INT)):
@@ -99,6 +99,9 @@ def create_app(inspection=None):
             raise HTTPException(422, "Invalid overlay range.")
         view = get_inspection()
         try:
+            if engine_id == "reference15-primary4":
+                from research_poc.engine.primary_export import load as load_primary, project as project_primary
+                return project_primary(load_primary(view), start_ms, end_ms, min(as_of_ms, view.store.cutoff))
             if engine_id == "reference15-history":
                 from research_poc.engine.history_export import load as load_history, project as project_history
                 return project_history(load_history(view), start_ms, end_ms, min(as_of_ms, view.store.cutoff))

@@ -1,12 +1,13 @@
 # Project status
 
-Stage 0 and Stage 1A inspection foundation verified. Chart/replay/diagnostic baseline verified. Current branch engine/v12-reference.
+Stage 0 and Stage 1A inspection foundation verified; research-grade data acceptance remains open. Current branch engine/v12-reference. Primary objective: analysed market-state/event dataset, later strategy-specific execution datasets and strategy-performance prediction.
 
-## Verified target checkpoint
-User-reported full reference workspace at 4bb17ed: 128 backend tests, 25 frontend tests, production build, independent May trace hash match, 247 qualified swings and 29 parser events. Reference output coverage May 1–June 1 2024. TradingView parity remains unverified. Dataset provisional, 197 disputed minutes. No research acceptance.
+## Verified target
+- Full-history 15m-only run at 2fdb28e: 133 backend and 26 frontend tests, production build, independent May regression and 672-record full-history prefix, API smoke check passed.
+- Full range 2019-09-08 20:00 UTC through 2026-10-01 00:00 UTC: 247600 states, 2376 parser events, 19647 pivots. Run 11fed6f77d6db0ba956a3ef73285431943f8e690d2c2d2d8e5072c906bd8e48e.
+- Screenshot confirms 15m SMC overlays at dataset end, 3000 loaded candles. 15m Pine parity unverified, 197 disputed minutes; no model approval.
 
-## Full-history candidate export
-User clarified analysed market dataset -> strategy trade datasets -> model training is the primary goal; chart is verification. Implemented typed monthly Parquet state/event/pivot ledgers, run manifests and prefix check. Distinct full-history candidate initialization at 2019-09-08 20:00 UTC and original fixed Pine profile. Full usable range expected 247600 states through 2026-10-01 00:00 UTC. New default chart selector reads full-history artifact. Candidate only, 4h structure not implemented. No strategies, ML, raw data or dependency changes. New tests and full target execution pending (133 backend, 26 frontend expected); no actual new full-history totals or fingerprint yet.
-
-## Next
-Run scripts/verify-history-workspace.sh then scripts/dev.sh on Mac. Review manifest/summary and chart coverage. Next core algorithm work: 4H Goal 1 and reference parity, then corrected engine, data-quality/gap policy and final dataset acceptance. Persistent resumable checkpoints and full engine configuration still pending. Do not train on provisional output.
+## Current implementation
+- Combined 15m + 4h Goal 1 candidate controller, hybrid and CHoCH-only, completed 4h checks and reference Failed CHoCH restoration separately labelled. Full-history typed state and separate 4h ledger export and causal projection; previous artifacts unchanged. See docs/PRIMARY_GOAL1.md.
+- 12 added backend and 2 added frontend tests, new real-data smoke script. Not executed in current environment. Target expected 145 backend/28 frontend. No actual 4h counts yet.
+- Next: target verify, compare Pine events/state, improve algorithm and lifecycle/provenance policies. No Goal 2, strategies or ML until separately specified and engine/dataset accepted.

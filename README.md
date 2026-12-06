@@ -33,3 +33,6 @@ The first 15M V12.1.3 candidate is on engine/v12-reference. Run `bash scripts/ve
 
 ## Full-history analysed candidate dataset
 Use `bash scripts/verify-history-workspace.sh` then `bash scripts/dev.sh` from root on engine/v12-reference. See [analysed dataset](docs/ANALYSED_DATASET.md). Candidate export only, not research or training approved.
+
+## Combined 15M + 4H Goal 1 candidate
+Run `bash scripts/verify-primary-workspace.sh` then `bash scripts/dev.sh`. See [Primary candidate](docs/PRIMARY_GOAL1.md). No strategy/model implementation or research acceptance.

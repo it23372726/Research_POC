@@ -1,5 +1,10 @@
 # Changelog
 
+## Primary Goal 1 combined candidate
+- Recorded verified 247600-state 15m-only full-history export and chart.
+- Added hybrid and CHoCH-only Primary controller, shared evidence, completed 4h event priority and provenance.
+- Added separate combined Parquet dataset and chart selector; prior outputs unchanged. New tests and target real-data execution pending. No research acceptance.
+
 ## Full-history analysed candidate dataset
 - Added bounded monthly typed state/event/pivot Parquet export and separate initialization profiles.
 - Added fingerprinted full-history as-of chart projection and independent prefix replay check.

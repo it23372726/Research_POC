@@ -49,7 +49,7 @@ export class EngineOverlay implements ISeriesPrimitive {
         }
         for(const l of this.levels)draw(l.origin_ms,this.times.at(-1)!,l.price_units,
           l.timeframe.toUpperCase()+(l.provenance?' ':' D ')+l.role,
-          l.provenance==='weak'?'#e36b76':l.provenance==='bos_strong'?'#34bfa3':'#8ab9f4',
+          l.provenance==='weak'||l.provenance==='qualified_pullback_weak'?'#e36b76':l.provenance==='bos_strong'?'#34bfa3':l.provenance==='failed_choch_reclaim'?'#f2ad58':'#8ab9f4',
           l.provenance==='bos_strong'?[]:[5,4]);
       }finally{c.restore();}
     })})}];

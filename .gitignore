@@ -65,3 +65,4 @@ config/dataset.local.json
 config/engine.local.json
 config/reference15.local.json
 config/reference_history.local.json
+config/primary_history.local.json
