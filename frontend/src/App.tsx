@@ -1,4 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { extendWindow, startWindow, readPreferences } from './window';
+import type { CandleWindow, Direction } from './window';
 import type { FormEvent } from 'react';
 import { Chart } from './Chart';
 import { checkedPage, formatUnits, inputUtc, intervals, latest, parseUtc, queryPath, stepReplay, utc } from './model';
@@ -49,6 +51,19 @@ function Workspace({meta}: {meta: Metadata}) {
   const [retry, setRetry] = useState(0);
   const [result, setResult] = useState<{key: string; page?: Page; error?: string}>();
   const [dateError, setDateError] = useState('');
+  const [prefs, setPrefs] = useState(() => {
+    try { return readPreferences(localStorage.getItem('research-poc-display-v1')); }
+    catch { return readPreferences(null); }
+  });
+  const [playing, setPlaying] = useState(false);
+  const [expanded, setExpanded] = useState<{key: string; window: CandleWindow}>();
+  const [edgeError, setEdgeError] = useState('');
+  const [edgeLoading, setEdgeLoading] = useState(false);
+  const edgeRequest = useRef<AbortController | null>(null);
+  useEffect(() => {
+    try { localStorage.setItem('research-poc-display-v1', JSON.stringify(prefs)); }
+    catch { /* Storage disabled: preferences are session-only. */ }
+  }, [prefs]);
   const path = queryPath(tf, cutoff, pos);
   const key = path + '#' + retry;
   useEffect(() => {
@@ -61,29 +76,77 @@ function Workspace({meta}: {meta: Metadata}) {
 
   // Never render the previous response under a new cutoff or timeframe.
   const current = result?.key === key ? result : undefined;
-  const page = current?.page;
+  const window = expanded?.key === key ? expanded.window : current?.page ? startWindow(current.page, pos) : undefined;
+  const page = window?.page;
+  useEffect(() => {
+    setExpanded(undefined);
+    setEdgeError('');
+    setEdgeLoading(false);
+    return () => { edgeRequest.current?.abort(); edgeRequest.current = null; };
+  }, [key]);
+  const loadEdge = useCallback(async (direction: Direction) => {
+    if (!window || !page?.rows.length || edgeRequest.current || playing || edgeError ||
+        !(direction === 'backward' ? window.earlier : window.later)) return;
+    const cursor = direction === 'backward' ? page.rows[0].open_time_ms : page.rows.at(-1)!.open_time_ms;
+    const controller = new AbortController();
+    edgeRequest.current = controller;
+    setEdgeLoading(true);
+    try {
+      const next = checkedPage(await getJson(queryPath(tf, cutoff, {direction, cursor}), controller.signal), tf, cutoff, meta);
+      if (!controller.signal.aborted) setExpanded({key, window: extendWindow(window, next, direction)});
+    } catch (error) {
+      if (!controller.signal.aborted) setEdgeError(error instanceof Error ? error.message : String(error));
+    } finally {
+      if (edgeRequest.current === controller) { edgeRequest.current = null; setEdgeLoading(false); }
+    }
+  }, [window, page, playing, edgeError, tf, cutoff, meta, key]);
   const index = page ? page.rows.findIndex(r => r.open_time_ms === selected) : -1;
   const selectedIndex = index >= 0 ? index : (page?.rows.length ?? 0) - 1;
   const row = page?.rows[selectedIndex];
   const annotation = page?.inspection_metadata.annotations[selectedIndex];
   const first = page?.rows[0];
   const last = page?.rows.at(-1);
-  function goTo(value: number) {
+  const goTo = useCallback((value: number) => {
     setCutoff(Math.max(meta.first_ms, Math.min(meta.cutoff_ms, value)));
     setDate(inputUtc(Math.max(meta.first_ms, Math.min(meta.cutoff_ms, value))));
     setPos(latest);
     setSelected(null);
     setDateError('');
-  }
+  }, [meta]);
+  const manualGoTo = useCallback((value: number) => { setPlaying(false); goTo(value); }, [goTo]);
+  useEffect(() => {
+    if (!playing) return;
+    if (current?.error || cutoff >= meta.cutoff_ms) { setPlaying(false); return; }
+    if (!current?.page) return;
+    const timer = setTimeout(() => goTo(stepReplay(cutoff, 1, meta)), 1000 / prefs.speed);
+    return () => clearTimeout(timer);
+  }, [playing, current, cutoff, meta, prefs.speed, goTo]);
+  useEffect(() => {
+    function onKey(event: KeyboardEvent) {
+      if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey ||
+          (event.target instanceof HTMLElement && (event.target.isContentEditable ||
+           ['INPUT','SELECT','TEXTAREA','BUTTON','A'].includes(event.target.tagName)))) return;
+      if (event.code === 'Space' && !event.repeat) {
+        event.preventDefault();
+        if (cutoff < meta.cutoff_ms) setPlaying(v => !v);
+      } else if (event.key === '[' || event.key === ']') {
+        event.preventDefault();
+        manualGoTo(stepReplay(cutoff, event.key === '[' ? -1 : 1, meta));
+      }
+    }
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [cutoff, meta, manualGoTo]);
   function jump(event: FormEvent) {
     event.preventDefault();
     try {
       const t = parseUtc(date);
       if (t < meta.first_ms || t > meta.cutoff_ms) throw Error('Choose a UTC time within dataset coverage.');
-      goTo(t);
+      manualGoTo(t);
     } catch (error) { setDateError(error instanceof Error ? error.message : 'Invalid date'); }
   }
   function move(direction: 'forward' | 'backward', cursor: number) {
+    setPlaying(false);
     setPos({direction, cursor});
     setSelected(null);
   }
@@ -98,42 +161,51 @@ function Workspace({meta}: {meta: Metadata}) {
     <div className="toolbar">
       <div className="timeframes" aria-label="Display timeframe">{intervals.map(t =>
         <button key={t} className={tf === t ? 'active' : ''} aria-pressed={tf === t}
-          onClick={() => {setTf(t); setPos(latest); setSelected(null);}}>{t.toUpperCase()}</button>)}</div>
+          onClick={() => {setPlaying(false); setTf(t); setPos(latest); setSelected(null);}}>{t.toUpperCase()}</button>)}</div>
       <div className="pages">
-        <button disabled={!first || (pos.direction === 'backward' && !page?.has_more)}
+        <button disabled={!first || !window?.earlier || edgeLoading}
           onClick={() => first && move('backward', first.open_time_ms)}>‹ Earlier</button>
-        <button disabled={!last || (pos.direction === 'backward' && pos.cursor === null) ||
-          (pos.direction === 'forward' && !page?.has_more) || last.available_at_ms >= cutoff}
+        <button disabled={!last || !window?.later || last.available_at_ms >= cutoff || edgeLoading}
           onClick={() => last && move('forward', last.open_time_ms)}>Later ›</button>
-        <button onClick={() => {setPos(latest);setSelected(null);}}>Latest at cutoff</button>
+        <button onClick={() => {setPlaying(false);setPos(latest);setSelected(null);setRetry(n=>n+1);}}>Latest at cutoff</button>
+        <button aria-pressed={prefs.volume} onClick={() => setPrefs(p=>({...p,volume:!p.volume}))}>Volume</button>
+        <button aria-pressed={prefs.inspector} onClick={() => setPrefs(p=>({...p,inspector:!p.inspector}))}>Inspector</button>
+        <label className="small">Density <select value={prefs.visible} onChange={e=>setPrefs(p=>({...p,visible:Number(e.target.value)}))}>
+          <option value={80}>80</option><option value={140}>140</option><option value={250}>250</option>
+        </select></label>
       </div>
     </div>
-    <div className="body">
+    <div className={prefs.inspector ? "body" : "body without-inspector"}>
       <section className="chart-panel">
         <div className="chart-heading"><div><strong>{meta.symbol} · {tf.toUpperCase()}</strong> <span className="muted">Trade-price candles</span></div>
           {row && <div className="ohlc">{(['open','high','low','close'] as const).map(k =>
             <span key={k}>{k[0].toUpperCase()} <b>{formatUnits(row[k === 'open' ? 'open_price_units' : k === 'high' ? 'high_price_units' : k === 'low' ? 'low_price_units' : 'close_price_units'], meta.price_scale)}</b></span>)}</div>}</div>
         <div className="legend small"><span><i className="dot amber-dot"/> Source disagreement</span><span><i className="dot purple-dot"/> Unverified window</span><span><i className="dot yellow-dot"/> Incomplete</span><span><i className="dot gray-dot"/> No trades</span></div>
-        {page && page.rows.length ? <Chart key={key} page={page} meta={meta} onSelect={setSelected}/>
+        {page && page.rows.length ? <Chart key={key} page={page} meta={meta} onSelect={setSelected} onEdge={loadEdge} showVolume={prefs.volume} visible={prefs.visible}/>
           : <div className="empty">{current?.error ? <><p>{current.error}</p><button onClick={() => setRetry(n => n+1)}>Retry</button></>
             : page ? <p>No completed observed candle in this page. Return to latest or change cutoff.</p> : <p>Loading historical window…</p>}</div>}
-        <div className="chart-footer small"><span>{page ? page.rows.length + ' candles · ' + page.partitions_read + ' partitions read' : 'No active page'}</span>
+        {edgeError && <div className="edge-notice" role="alert">{edgeError} <button onClick={()=>setEdgeError("")}>Clear error / scroll to retry</button></div>}
+        <div className="chart-footer small"><span>{page ? page.rows.length + ' loaded candles' + (edgeLoading ? ' · Loading history…' : '') : 'No active page'}</span>
           <span>{first && last ? utc(first.open_time_ms) + ' → ' + utc(last.open_time_ms) : ''}</span>
           <a href="https://www.tradingview.com/" target="_blank" rel="noreferrer">Charts by TradingView</a></div>
       </section>
-      <Inspector row={row} annotation={annotation} meta={meta}/>
+      {prefs.inspector && <Inspector row={row} annotation={annotation} meta={meta}/>}
     </div>
     <section className="replay">
       <div className="replay-heading"><strong>Historical replay</strong><span className="tag">{cutoff === meta.cutoff_ms ? 'Dataset end' : 'Replay cutoff'}</span><b>{utc(cutoff)}</b></div>
       <div className="replay-controls">
-        <button disabled={cutoff <= meta.first_ms} onClick={() => goTo(stepReplay(cutoff, -1, meta))}>‹ 15m</button>
-        <button disabled={cutoff >= meta.cutoff_ms} onClick={() => goTo(stepReplay(cutoff, 1, meta))}>15m ›</button>
+        <button disabled={cutoff <= meta.first_ms} onClick={() => manualGoTo(stepReplay(cutoff, -1, meta))}>‹ 15m</button>
+        <button disabled={cutoff >= meta.cutoff_ms} onClick={() => manualGoTo(stepReplay(cutoff, 1, meta))}>15m ›</button>
+        <button aria-pressed={playing} disabled={cutoff >= meta.cutoff_ms} onClick={()=>setPlaying(v=>!v)}>{playing ? 'Pause' : 'Play'}</button>
+        <label className="small">Speed <select value={prefs.speed} onChange={e=>setPrefs(p=>({...p,speed:Number(e.target.value)}))}>
+          <option value={1}>1×</option><option value={2}>2×</option><option value={4}>4×</option>
+        </select></label>
         <form onSubmit={jump}><label htmlFor="utc-date">Jump (UTC)</label><input id="utc-date" type="datetime-local" value={date} onChange={e => setDate(e.target.value)}/><button type="submit">Go</button></form>
-        <button onClick={() => goTo(1714521600000)}>Reference start</button>
-        <button onClick={() => goTo(meta.cutoff_ms)}>Dataset end</button>
+        <button onClick={() => manualGoTo(1714521600000)}>Reference start</button>
+        <button onClick={() => manualGoTo(meta.cutoff_ms)}>Dataset end</button>
       </div>
       {dateError && <p role="alert" className="error">{dateError}</p>}
-      <p className="small muted">Replay advances on the 15-minute decision grid, independent of display timeframe. Developing candles are hidden. No future candle values are requested or displayed.</p>
+      <p className="small muted">Replay advances on the 15-minute decision grid. Space: play/pause; [ / ]: step. Each step waits for a valid response. Developing candles remain hidden.</p>
     </section>
   </main>;
 }

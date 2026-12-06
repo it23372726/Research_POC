@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased (Stage 1B navigation/replay)
+- Recorded target full verification of the initial workspace: 103 backend tests, six frontend tests, real API smoke checks and production build.
+- Added bounded bidirectional rolling history, timestamp-based logical viewport restoration and stale edge-request cancellation.
+- Added response-gated replay playback, keyboard controls and persistent presentation preferences.
+- Seven additional isolated frontend tests passed; target build and browser interaction pending. No dependency or dataset change.
+
 ## Stage 1B.1 dependency checkpoint
 - Reviewed and committed exact target-generated Python and npm locks.
 - Recorded initial real-data browser render from user screenshot; full target test/build output and interaction checks still pending.
