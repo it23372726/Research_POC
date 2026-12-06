@@ -32,3 +32,6 @@ bash scripts/verify-engine-workspace.sh
 bash scripts/dev.sh
 ```
 The verification script uses locked installs, full suites, existing API smoke checks, creates both diagnostic runs twice and verifies reproducibility, then checks developing/closed separation and recorded engine event/state cutoff behavior. No new downloads of market data. Browser: click Reference start; select Diagnostic range; set Step 1m, display 4h, step forward and inspect partial; move to 04:00 UTC and check completed context; select 15m and step/play, confirm D-labelled events appear only after their confirmation; rewind and check future events disappear; switch between diagnostic engines and independently toggle 15m/4h overlays. Automatic cursor-loading interaction still requires verification. No advanced drawing editing or synthetic SMC signals.
+
+## Reference candidate development
+The first 15M V12.1.3 candidate is on engine/v12-reference. Run `bash scripts/verify-reference-workspace.sh` then `bash scripts/dev.sh` from root. See [reference candidate](REFERENCE15.md). Candidate only: 4H structure and TradingView parity remain pending.

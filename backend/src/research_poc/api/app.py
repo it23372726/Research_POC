@@ -90,7 +90,7 @@ def create_app(inspection=None):
             raise HTTPException(503, "Developing candle query failed.") from None
 
     @app.get("/api/engine")
-    def engine(engine_id: Literal["diagnostic-range", "diagnostic-close"],
+    def engine(engine_id: Literal["diagnostic-range", "diagnostic-close", "reference15-candidate"],
                start_ms: int = Query(ge=0, le=MAX_SAFE_JS_INT),
                end_ms: int = Query(ge=0, le=MAX_SAFE_JS_INT),
                as_of_ms: int = Query(ge=0, le=MAX_SAFE_JS_INT)):
@@ -99,6 +99,9 @@ def create_app(inspection=None):
             raise HTTPException(422, "Invalid overlay range.")
         view = get_inspection()
         try:
+            if engine_id == "reference15-candidate":
+                from research_poc.engine.reference_artifact import load as load_reference, project as project_reference
+                return project_reference(load_reference(view), start_ms, end_ms, min(as_of_ms, view.store.cutoff))
             return project(load(view), engine_id, start_ms, end_ms, min(as_of_ms, view.store.cutoff))
         except Exception:
             logger.exception("Engine artifact query failed")

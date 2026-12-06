@@ -1,17 +1,16 @@
 # Project status
 
-Stage 0 and Stage 1A inspection-data foundation verified on target macOS. Research-grade source acceptance remains open. Development branch feature/chart-workspace. Scope refocused on replay and SMC engine debugging; manual drawing work stopped.
+Stage 0 and Stage 1A inspection foundation verified; research-grade source review remains open. Chart/replay/diagnostic baseline verified at c07f274 on feature/chart-workspace. Current development branch engine/v12-reference.
 
-## Verified inspection baseline
-- 97/97 data foundation tests, 765/765 partitions, 42/42 original and 41/41 additional reference matches (one overlapping), reproducible v2. Canonical fingerprint 4d985c1c093ead39be100f0931196495ee2c1e33f426bceb086380c62ed0d265; derived v2 fingerprint 8c713e899e1308bb3b58c9e1bcd665f1bceebaf9c6264c75039a41e8b203a511.
-- Local configuration pending_source_review, 197 disputed minutes across five runs; retain flags. No research-grade approval.
-- Initial chart 103 backend and six frontend tests plus build/API smoke verified. Navigation increment 13 frontend tests and build verified; playback screenshot. Automatic cursor-loading interaction pending. Manual drawing creation screenshot confirms three primitives; full drawing milestone not required by revised scope.
+## Verified target workspace
+User terminal log: 113 backend tests, 24 frontend tests, production build (319 ms), all nine API checks, 15m and 4h completed/developing separation, diagnostic artifact reproducibility and both as-of projection checks passed. 394 HTTP 200 responses. Diagnostic range: 317 events/672 snapshots; diagnostic close: 712/672. Screenshot confirms cross-timeframe engine rendering and no manual drawing controls. Automatic scrolling cursor requests not observed; interaction remains unverified. Dataset remains provisional (197 disputed minutes); no model approval.
 
-## Current batch
-- Stage 1B focused replay: optional causal developing candles from completed 1m only, independent clock steps, response-gated playback, prior completed page retained only on nondecreasing cutoff with visible old-cutoff label. Manual drawing tools removed from active UI, legacy code/data untouched.
-- Stage 1C initial engine foundation: immutable domain contracts, 15m/4h chronological coordinator, two non-SMC diagnostic engines, bounded deterministic run artifacts, as-of transport, independent overlays and snapshot/event inspector. This is not actual SMC or final engine acceptance.
-- Ten new backend tests and five new frontend tests passed in isolated execution, exact Git blobs checked; full target verification (113 backend, 24 frontend), artifact publication, browser and actual chart primitive pending.
-- Original 2700-line V12.1.3 Pine source located and inspected; reference-specific processing and port boundaries recorded in docs/ENGINE_FOUNDATION.md.
+## V12.1.3 candidate increment
+- Actual 15m scale/DC/parser candidate implemented from exact original Pine source (see docs/REFERENCE15.md).
+- 15 isolated backend tests passed; six frontend replay-model tests passed including one new test. Tested blobs match staged source.
+- May 2024 independent raw-data run: 2976 candles, 247 pivots, 29 events (12 BOS, 4 CHoCH, 3 Failed CHoCH, 7 bootstrap, 3 priming reset); independent 672-candle prefix equality. Trial tick 0.10 USDT, not reference-verified.
+- Candidate trace artifacts, read-only as-of transport, active levels, structural lines, exact inspector provenance integrated. Full target build/publication/browser pending; expected 128 backend and 25 frontend tests.
+- 4h volatility implemented, 4h Goal 1 structural parser not implemented. No Pine parity claim, no research acceptance.
 
 ## Next
-Run scripts/verify-engine-workspace.sh, then scripts/dev.sh on Mac. Verify developing candle and diagnostic overlays at Reference start. Next core work is faithful V12.1.3 15m and 4h Goal 1 reference port with separate parity tests, final engine contracts, longer run storage/checkpoints and research data policy. No Goal 2, strategies, or ML yet.
+Run consolidated reference workspace verification on Mac, inspect 15m candidate output and compare against Pine. Obtain separate V12.1.3 specification if needed. Port external Goal 1 state machine after internal reference validation and inspect known lifecycle issues separately. No further manual drawing development, no Goal 2, strategies or ML.

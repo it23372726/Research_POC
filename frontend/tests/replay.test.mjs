@@ -34,3 +34,14 @@ test('future snapshot and mismatched engine identities rejected',()=>{
   assert.throws(()=>checkedEngine({...engine,snapshot:{at_ms:1800001,levels:[]}},'diagnostic-range',1800000,meta));
   assert.throws(()=>checkedEngine({...engine,derived_fingerprint:'other'},'diagnostic-range',1800000,meta));
 });
+
+test('reference candidate is explicit, 15m-only and not certified',()=>{
+  const e={...event,kind:'BOS',source_minute_ms:60000,trigger_open_ms:900000,
+    promoted:{origin_ms:0,price_units:'90',qualified_at_ms:1800000,provenance:'bos_strong'}};
+  const ref={...engine,engine_id:'reference15-candidate',diagnostic_only:false,
+    reference_parity_verified:false,research_accepted:false,tick_units:10,events:[e]};
+  assert.equal(checkedEngine(ref,'reference15-candidate',1800000,meta),ref);
+  assert.throws(()=>checkedEngine({...ref,reference_parity_verified:true},'reference15-candidate',1800000,meta));
+  assert.throws(()=>checkedEngine({...ref,events:[{...e,timeframe:'4h'}]},'reference15-candidate',1800000,meta));
+  assert.throws(()=>checkedEngine({...ref,events:[{...e,promoted:null}]},'reference15-candidate',1800000,meta));
+});

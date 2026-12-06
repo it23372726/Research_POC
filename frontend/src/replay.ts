@@ -2,16 +2,17 @@ import type {Annotation, Candle, Interval, Metadata} from './model';
 
 export type Developing = {row:Candle; observed_through_ms:number; elapsed_expected_count:number;
   prefix_complete:boolean; annotation:Annotation};
-export type EngineId = 'diagnostic-range' | 'diagnostic-close';
+export type EngineId = 'diagnostic-range' | 'diagnostic-close' | 'reference15-candidate';
 export type StructuralEvent = {event_id:string; kind:string; timeframe:'15m'|'4h'; direction:'above'|'below';
   level_price_units:string; origin_ms:number; qualified_at_ms:number; confirmed_at_ms:number;
-  trigger_open_ms:number; reason:string};
+  trigger_open_ms:number; reason:string; source_minute_ms?:number; provenance?:string;
+  promoted?:StructuralLevel|null; transition_anchor_ms?:number|null};
 export type StructuralLevel = {level_id:string; timeframe:'15m'|'4h'; role:string; price_units:string;
-  origin_ms:number; qualified_at_ms:number};
+  origin_ms:number; qualified_at_ms:number; source_minute_ms?:number; provenance?:string};
 export type Snapshot = {at_ms:number; decision_state:string; context_state:string;
   levels:StructuralLevel[]; diagnostics:string[]};
 export type EngineResult = {available:false; reason:string} | {available:true; in_range:boolean;
-  diagnostic_only:true; engine_id:EngineId; run_fingerprint:string; start_ms:number; end_ms:number;
+  diagnostic_only:boolean; reference_parity_verified?:boolean; research_accepted?:boolean; tick_units?:number; engine_id:EngineId; run_fingerprint:string; start_ms:number; end_ms:number;
   as_of_ms:number; canonical_fingerprint:string; derived_fingerprint:string; quality_fingerprint:string|null;
   snapshot:Snapshot|null; events:StructuralEvent[]};
 const widths:Record<Interval,number>={'1m':60000,'5m':300000,'15m':900000,'30m':1800000,
@@ -53,7 +54,9 @@ export function enginePath(id:EngineId,start:number,end:number,cutoff:number):st
 export function checkedEngine(value:unknown,id:EngineId,cutoff:number,meta:Metadata):EngineResult {
   const r=value as EngineResult;
   if (r?.available===false && typeof r.reason==='string') return r;
-  if (!r || r.available!==true || r.diagnostic_only!==true || r.engine_id!==id ||
+  const reference=id==='reference15-candidate';
+  if (!r || r.available!==true || r.diagnostic_only!==!reference || r.engine_id!==id ||
+      (reference && (r.reference_parity_verified!==false || r.research_accepted!==false || !safe(r.tick_units) || r.tick_units===0)) ||
       r.as_of_ms!==cutoff || r.canonical_fingerprint!==meta.canonical_fingerprint ||
       r.derived_fingerprint!==meta.derived_fingerprint || r.quality_fingerprint!==meta.quality_fingerprint ||
       !safe(r.start_ms)||!safe(r.end_ms)||r.start_ms>=r.end_ms ||
@@ -63,13 +66,19 @@ export function checkedEngine(value:unknown,id:EngineId,cutoff:number,meta:Metad
     if (!safe(e.origin_ms)||!safe(e.qualified_at_ms)||!safe(e.confirmed_at_ms)||
         !(e.origin_ms<e.qualified_at_ms&&e.qualified_at_ms<=e.confirmed_at_ms&&e.confirmed_at_ms<=cutoff)||
         !exact(e.level_price_units)||!['15m','4h'].includes(e.timeframe)||
-        !['above','below'].includes(e.direction)||!['diagnostic_close_above','diagnostic_close_below'].includes(e.kind))
+        !['above','below'].includes(e.direction)||!(reference ? ['BOS','CHoCH','Failed CHoCH','Bootstrap Resolve','Priming Reset'] : ['diagnostic_close_above','diagnostic_close_below']).includes(e.kind) ||
+        (reference && (e.timeframe!=='15m'||!safe(e.source_minute_ms)||e.source_minute_ms<e.origin_ms||e.source_minute_ms>=e.origin_ms+900000 ||
+          !safe(e.trigger_open_ms)||e.trigger_open_ms+900000!==e.confirmed_at_ms ||
+          (e.kind==='BOS' && (!e.promoted || e.promoted.provenance!=='bos_strong'||e.promoted.qualified_at_ms!==e.confirmed_at_ms||
+            !safe(e.promoted.origin_ms)||e.promoted.origin_ms>=e.trigger_open_ms||!exact(e.promoted.price_units))))))
       throw Error('Ineligible engine event');
   }
   if(r.snapshot) {
     if (!safe(r.snapshot.at_ms)||r.snapshot.at_ms>cutoff||!Array.isArray(r.snapshot.levels)||
         r.snapshot.levels.some(l=>!safe(l.origin_ms)||!safe(l.qualified_at_ms)||l.origin_ms>=l.qualified_at_ms||
-          l.qualified_at_ms>r.snapshot!.at_ms||!exact(l.price_units)||!['15m','4h'].includes(l.timeframe)))
+          l.qualified_at_ms>r.snapshot!.at_ms||!exact(l.price_units)||!['15m','4h'].includes(l.timeframe)||
+          (reference && (l.timeframe!=='15m'||!safe(l.source_minute_ms)||l.source_minute_ms<l.origin_ms||l.source_minute_ms>=l.origin_ms+900000||
+            !['weak','bos_strong'].includes(l.provenance??'')))))
       throw Error('Ineligible engine state');
   }
   return r;

@@ -1,5 +1,10 @@
 # Changelog
 
+## V12.1.3 15M candidate
+- Recorded verified replay/diagnostic workspace on target (113 backend, 24 frontend tests).
+- Ported 15m volatility, DC and internal structural state candidate with separate fixed-anchor artifacts and chart overlays.
+- Independent May 2024 raw trace and 15 isolated backend tests passed; frontend replay checks passed. Target full build and Pine parity pending; 4h structural parser not implemented.
+
 ## Unreleased (focused replay and engine foundation)
 - Removed manual drawing controls from active workspace; preserved legacy source/storage.
 - Added causal developing-candle endpoint and independent replay clock steps.

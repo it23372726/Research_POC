@@ -26,18 +26,31 @@ export class EngineOverlay implements ISeriesPrimitive {
           if(!this.times.includes(t))return null;
           return this.chart.timeScale().timeToCoordinate((t/1000) as UTCTimestamp);
         };
-        const draw=(origin:number,end:number,price:string,label:string,color:string,dashed:boolean)=>{
+        const draw=(origin:number,end:number,price:string,label:string,color:string,dash:number[])=>{
           const a=x(origin),b=x(end),y=this.series.priceToCoordinate(Number(price)/10**this.scale);
           if(a===null||b===null||y===null||b<0||a>mediaSize.width||b<a)return;
-          c.strokeStyle=color;c.fillStyle=color;c.setLineDash(dashed?[5,4]:[]);
+          c.strokeStyle=color;c.fillStyle=color;c.setLineDash(dash);
           c.beginPath();c.moveTo(a,y);c.lineTo(b,y);c.stroke();
           if(a===b){c.beginPath();c.arc(a,y,2.5,0,2*Math.PI);c.fill();}
           c.setLineDash([]);c.fillText(label,Math.max(4,(Math.max(0,a)+Math.min(mediaSize.width,b))/2-25),y-5);
         };
-        for(const e of this.events)draw(e.origin_ms,e.confirmed_at_ms-1,e.level_price_units,
-          e.timeframe.toUpperCase()+' D '+e.direction,e.direction==='above'?'#34bfa3':'#e36b76',false);
+        for(const e of this.events){
+          if(e.kind==='Bootstrap Resolve'||e.kind==='Priming Reset')continue;
+          const diagnostic=e.kind.startsWith('diagnostic_');
+          // The Pine line ends at the confirmation boundary. At the latest
+          // cutoff the next display candle may not exist: use the right edge
+          // of the last confirmed display bar instead of adding a future point.
+          const end=diagnostic?e.confirmed_at_ms-1:e.confirmed_at_ms;
+          const resolvedEnd=bucketStart(end,this.tf)>this.times.at(-1)!?e.confirmed_at_ms-1:end;
+          draw(e.origin_ms,resolvedEnd,e.level_price_units,
+            e.timeframe.toUpperCase()+(diagnostic?' D '+e.direction:' '+e.kind),
+            e.kind==='Failed CHoCH'?'#f2ad58':e.direction==='above'?'#34bfa3':'#e36b76',
+            e.kind==='CHoCH'?[5,4]:e.kind==='Failed CHoCH'?[2,3]:[]);
+        }
         for(const l of this.levels)draw(l.origin_ms,this.times.at(-1)!,l.price_units,
-          l.timeframe.toUpperCase()+' D '+l.role,'#8ab9f4',true);
+          l.timeframe.toUpperCase()+(l.provenance?' ':' D ')+l.role,
+          l.provenance==='weak'?'#e36b76':l.provenance==='bos_strong'?'#34bfa3':'#8ab9f4',
+          l.provenance==='bos_strong'?[]:[5,4]);
       }finally{c.restore();}
     })})}];
   }
