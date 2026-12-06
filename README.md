@@ -3,7 +3,7 @@
 Local-first research workspace for chronological BTCUSDT USD-M perpetual market-data analysis and independent, replaceable market-structure engines.
 
 ## Current scope
-Stage 1A: repository and data foundation. See [PROJECT_STATUS.md](PROJECT_STATUS.md), [architecture](docs/ARCHITECTURE.md), [source ingestion](docs/SOURCE_INGESTION.md) and [canonical storage](docs/CANONICAL_STORAGE.md) and [timeframe aggregation](docs/TIMEFRAME_AGGREGATION.md) and [historical queries](docs/HISTORICAL_QUERIES.md) and [validation](docs/VALIDATION.md) and [consolidated checkpoint](docs/STAGE1A_CHECKPOINT.md). No working chart, market engine, trading system or ML pipeline yet.
+Stage 1A: repository and data foundation. See [PROJECT_STATUS.md](PROJECT_STATUS.md), [architecture](docs/ARCHITECTURE.md), [source ingestion](docs/SOURCE_INGESTION.md) and [canonical storage](docs/CANONICAL_STORAGE.md) and [timeframe aggregation](docs/TIMEFRAME_AGGREGATION.md) and [historical queries](docs/HISTORICAL_QUERIES.md) and [validation](docs/VALIDATION.md) and [consolidated checkpoint](docs/STAGE1A_CHECKPOINT.md). The first chart workspace vertical slice is implemented; target build and browser verification pending. No market engine, trading system or ML pipeline yet.
 
 ## Development setup
 Target: native macOS ARM64, uv-managed Python 3.12.16, Node.js 24.23.0 (frontend later).
@@ -21,3 +21,6 @@ Polars 1.35.2 is the first runtime dependency. The reviewed uv.lock is committed
 Do not commit raw archives, derived data, private research documents, credentials, logs, local paths or unpublished reference scripts. Review staged changes before committing. See [data policy](docs/DATA_POLICY.md).
 
 For the current batched v2 data verification and persistent local inspection setup, follow [Stage 1A checkpoint](docs/STAGE1A_CHECKPOINT.md). Do not use provisional source-quality metadata as a model feature.
+
+## Stage 1B workspace
+From repository root on feature/chart-workspace, run `bash scripts/verify-workspace.sh` and then `bash scripts/dev.sh`. Open http://127.0.0.1:5173. Uses the existing inspection configuration; no dataset rebuild. See [chart workspace](docs/CHART_WORKSPACE.md). New Python/npm locks require target resolution and review.

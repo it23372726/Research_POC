@@ -1,0 +1,81 @@
+"""Read-only localhost chart transport. No engine execution or filesystem routes."""
+from functools import lru_cache
+import logging
+from typing import Literal
+
+from fastapi import FastAPI, HTTPException, Query
+from starlette.middleware.trustedhost import TrustedHostMiddleware
+
+INTERVALS = ("1m", "5m", "15m", "30m", "1h", "2h", "4h", "1d", "1w")
+MAX_SAFE_JS_INT = (1 << 53) - 1
+Interval = Literal["1m", "5m", "15m", "30m", "1h", "2h", "4h", "1d", "1w"]
+logger = logging.getLogger(__name__)
+
+
+def wire_row(row):
+    """Serialize exact int64 quantity fields as decimal strings, never JS floats."""
+    result = {}
+    for key, value in row.items():
+        if type(value) is int:
+            if key.endswith("_units") or key == "trade_count":
+                value = str(value)
+            elif not 0 <= value <= MAX_SAFE_JS_INT:
+                raise ValueError("timestamp or count exceeds safe JSON integer range")
+        result[key] = value
+    return result
+
+
+def create_app(inspection=None):
+    app = FastAPI(title="Research POC inspection API", version="1.0.0")
+    app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "testserver"])
+
+    @lru_cache(maxsize=1)
+    def selected():
+        if inspection is not None:
+            return inspection
+        from research_poc.storage.configured import InspectionHistory
+        return InspectionHistory()
+
+    def get_inspection():
+        try:
+            return selected()
+        except Exception:
+            logger.exception("Cannot open configured inspection dataset")
+            raise HTTPException(503, "Local dataset configuration or evidence is unavailable.") from None
+
+    @app.get("/api/metadata")
+    def metadata():
+        view = get_inspection()
+        store = view.store
+        first_ms = store.canonical_parts["1m"][0][0]["first_ms"]
+        return {"symbol": "BTCUSDT", "market": "USD-M perpetual", "timezone": "UTC",
+                "intervals": INTERVALS, "first_ms": first_ms, "cutoff_ms": store.cutoff,
+                "canonical_fingerprint": store.canonical_key, "derived_fingerprint": store.derived_key,
+                "aggregation_version": store.aggregation_version, "status": view.status,
+                "quality_fingerprint": view.quality_fingerprint, "research_accepted": False,
+                "price_scale": 2, "base_volume_scale": 3, "quote_volume_scale": 5}
+
+    @app.get("/api/candles")
+    def candles(interval: Interval, start_ms: int = Query(ge=0, le=MAX_SAFE_JS_INT),
+                end_ms: int = Query(ge=0, le=MAX_SAFE_JS_INT),
+                as_of_ms: int = Query(ge=0, le=MAX_SAFE_JS_INT),
+                limit: int = Query(default=1500, ge=1, le=5000),
+                direction: Literal["forward", "backward"] = "backward",
+                cursor_ms: int | None = Query(default=None, ge=0, le=MAX_SAFE_JS_INT),
+                include_incomplete: bool = True):
+        if start_ms >= end_ms or (cursor_ms is not None and not start_ms <= cursor_ms < end_ms):
+            raise HTTPException(422, "Invalid range or cursor.")
+        view = get_inspection()
+        try:
+            page = view.query(interval, start_ms=start_ms, end_ms=end_ms, as_of_ms=as_of_ms,
+                              limit=limit, direction=direction, cursor_ms=cursor_ms,
+                              include_incomplete=include_incomplete)
+            return {**page, "rows": [wire_row(row) for row in page["rows"]]}
+        except Exception:
+            logger.exception("Inspection query failed")
+            raise HTTPException(503, "Dataset query or integrity check failed.") from None
+
+    return app
+
+
+app = create_app()

@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased (Stage 1B.1)
+- Added read-only local FastAPI transport and React/TypeScript candlestick/volume workspace.
+- Added bounded paging, UTC replay cutoff steps, exact quantities and provenance/quality inspector.
+- Added six passing isolated API and six passing frontend model tests; target lock generation, full integration and browser verification pending.
+
 ## Stage 1A inspection checkpoint
 - Target Mac verified 97 tests, reproducible V2 identity, 765 partition checks, both reference sets and local configuration.
 - Direct source review found 197 disputed minutes in five inactive runs. Freeze inspection data, preserve source flags; research acceptance remains open.
