@@ -1,5 +1,9 @@
 # Changelog
 
+## Chart-first workspace UX
+- Compact chart-first layout, light/dark appearance, grid, focus and reset, crosshair OHLC, tabbed inspector and click-to-start causal replay.
+- Frontend presentation only; backend and reference semantics unchanged. Four isolated UI helper tests passed; full target verification pending.
+
 ## Reference visual workspace and run management
 - Added read-only historical level lifecycle and confirmed pivot/candidate label projection, display filters, state dashboard, graphical original parameters and explicit localhost run management.
 - Preserved existing algorithm/export code and immutable SMC run identities. New verification pending on target; no parity or research acceptance claim.

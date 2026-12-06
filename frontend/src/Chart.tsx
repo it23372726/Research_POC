@@ -7,14 +7,17 @@ import type { Direction } from './window';
 import { EngineOverlay } from './EngineOverlay';
 import type { Developing, StructuralEvent, StructuralLevel } from './replay';
 import type { VisualDrawing } from './referenceVisuals';
+import {palette} from './workspaceUi';
+import type {ChartAppearance} from './workspaceUi';
 
 export function Chart({page, meta, onSelect, onEdge, showVolume, visible,
-                      canEarlier, canLater, developing, events, levels, followLatest, drawings, displayStart}: {
+                      canEarlier, canLater, developing, events, levels, followLatest, drawings, displayStart, appearance, onHover, viewReset, choosingReplay}: {
   page: Page; meta: Metadata; onSelect: (ms: number) => void;
   onEdge: (direction: Direction) => void; showVolume: boolean; visible: number;
   canEarlier: boolean; canLater: boolean; developing: Developing | null;
   events: StructuralEvent[]; levels: StructuralLevel[]; followLatest: boolean;
   drawings:VisualDrawing[]; displayStart:number;
+  appearance:ChartAppearance; onHover:(ms:number|null)=>void; viewReset:number; choosingReplay:boolean;
 }) {
   const container = useRef<HTMLDivElement>(null);
   const chartRef = useRef<IChartApi | null>(null);
@@ -23,27 +26,32 @@ export function Chart({page, meta, onSelect, onEdge, showVolume, visible,
   const times = useRef<number[]>([]);
   const edge = useRef({onEdge, canEarlier, canLater});
   const selection = useRef(onSelect);
+  const hover = useRef(onHover);
+  const appearanceRef=useRef(appearance);
+  const latestView=useRef(viewReset);
   const overlayRef = useRef<EngineOverlay | null>(null);
   const previousCutoff = useRef<number | null>(null);
   const updating = useRef(false);
   const previousDensity = useRef(visible);
   useEffect(() => { edge.current = {onEdge, canEarlier, canLater}; }, [onEdge, canEarlier, canLater]);
   useEffect(() => { selection.current = onSelect; }, [onSelect]);
+  useEffect(()=>{hover.current=onHover;},[onHover]);
   useEffect(() => {
     if (!container.current) return;
+    const p=palette(appearanceRef.current.theme);
     const chart = createChart(container.current, {
       autoSize: true,
-      layout: { background: { type: ColorType.Solid, color: '#10151e' },
-        textColor: '#aab5c7', attributionLogo: true },
-      grid: { vertLines: { color: '#1c2532' }, horzLines: { color: '#1c2532' } },
+      layout: { background: { type: ColorType.Solid, color: p.background },
+        textColor: p.text, attributionLogo: true },
+      grid: { vertLines: { color:p.grid,visible:appearanceRef.current.grid }, horzLines: { color:p.grid,visible:appearanceRef.current.grid } },
       crosshair: { mode: CrosshairMode.Normal },
-      rightPriceScale: { borderColor: '#303b4c', scaleMargins: {top: 0.10, bottom: 0.24} },
-      timeScale: { timeVisible: true, secondsVisible: false, borderColor: '#303b4c', rightOffset: 4 },
+      rightPriceScale: { borderColor: p.border, scaleMargins: {top: 0.10, bottom: 0.24} },
+      timeScale: { timeVisible: true, secondsVisible: false, borderColor: p.border, rightOffset: 4 },
       localization: { locale: 'en-GB' },
     });
     const candles = chart.addSeries(CandlestickSeries, {
-      upColor: '#34bfa3', downColor: '#e36b76', borderVisible: false,
-      wickUpColor: '#34bfa3', wickDownColor: '#e36b76',
+      upColor: p.up, downColor: p.down, borderVisible: false,
+      wickUpColor: p.up, wickDownColor: p.down,
       priceFormat: {type: 'price', precision: meta.price_scale, minMove: 10 ** -meta.price_scale},
     });
     const volume = chart.addSeries(HistogramSeries, {
@@ -58,6 +66,7 @@ export function Chart({page, meta, onSelect, onEdge, showVolume, visible,
       if (typeof event.time !== 'number') return;
       selection.current(event.time * 1000);
     });
+    chart.subscribeCrosshairMove(event=>hover.current(typeof event.time==='number'?event.time*1000:null));
     chart.timeScale().subscribeVisibleLogicalRangeChange(range => {
       if (!range || updating.current || !times.current.length) return;
       const left = range.from, right = times.current.length - 1 - range.to;
@@ -72,6 +81,7 @@ export function Chart({page, meta, onSelect, onEdge, showVolume, visible,
       overlayRef.current = null;
       chart.remove();
       chartRef.current = null; candleRef.current = null; volumeRef.current = null; times.current = [];
+      hover.current(null);
     };
   }, [meta]);
 
@@ -114,6 +124,23 @@ export function Chart({page, meta, onSelect, onEdge, showVolume, visible,
     } finally { updating.current = false; }
   }, [page, meta, visible, developing, followLatest]);
 
+  useEffect(()=>{
+    appearanceRef.current=appearance;
+    const p=palette(appearance.theme);
+    chartRef.current?.applyOptions({layout:{background:{type:ColorType.Solid,color:p.background},textColor:p.text},
+      grid:{vertLines:{color:p.grid,visible:appearance.grid},horzLines:{color:p.grid,visible:appearance.grid}},
+      rightPriceScale:{borderColor:p.border},timeScale:{borderColor:p.border}});
+    candleRef.current?.applyOptions({upColor:p.up,downColor:p.down,wickUpColor:p.up,wickDownColor:p.down});
+  },[appearance,meta]);
+  useEffect(()=>{
+    if(latestView.current===viewReset)return;
+    latestView.current=viewReset;
+    const chart=chartRef.current;
+    if(!chart||!times.current.length)return;
+    chart.priceScale('right').applyOptions({autoScale:true});
+    chart.timeScale().setVisibleLogicalRange(initialRange(times.current.length,visible));
+  },[viewReset,visible]);
+
   useEffect(() => {
     volumeRef.current?.applyOptions({visible: showVolume});
     chartRef.current?.priceScale('right').applyOptions({scaleMargins: {top: 0.10, bottom: showVolume ? 0.24 : 0.10}});
@@ -123,5 +150,5 @@ export function Chart({page, meta, onSelect, onEdge, showVolume, visible,
     overlayRef.current?.setData(events, levels, times.current, page.interval,drawings,displayStart);
   }, [events, levels, page, developing,drawings,displayStart]);
 
-  return <div className="chart" ref={container} aria-label="Historical candlestick and volume chart"/>;
+  return <div className={choosingReplay?"chart replay-select":"chart"} ref={container} aria-label="Historical candlestick and volume chart"/>;
 }

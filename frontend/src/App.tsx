@@ -1,10 +1,12 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { extendWindow, startWindow, readPreferences } from './window';
 import type { CandleWindow, Direction } from './window';
 import { checkedDeveloping, checkedEngine, enginePath, eventLineOrigin } from './replay';
 import type { Developing, EngineId, EngineResult } from './replay';
 import {visibleDrawings} from './referenceVisuals';
 import {ReferenceRuns} from './ReferenceRuns';
+import {readAppearance,replayStart,priceChange} from './workspaceUi';
+import type {InspectorTab} from './workspaceUi';
 import type { FormEvent } from 'react';
 import { Chart } from './Chart';
 import { checkedPage, formatUnits, inputUtc, intervals, latest, parseUtc, queryPath, stepReplay, utc } from './model';
@@ -16,7 +18,7 @@ async function getJson(path: string, signal: AbortSignal): Promise<unknown> {
   return response.json();
 }
 
-function Inspector({row, annotation, meta, partial, engine, engineError, showDashboard}: {row?: Candle; annotation?: Annotation; meta: Metadata; partial: Developing | null; engine?: EngineResult; engineError?: string; showDashboard:boolean}) {
+function Inspector({row, annotation, meta, partial, engine, engineError, showDashboard, tab, onTab, onClose, onJump}: {row?: Candle; annotation?: Annotation; meta: Metadata; partial: Developing | null; engine?: EngineResult; engineError?: string; showDashboard:boolean; tab:InspectorTab; onTab:(tab:InspectorTab)=>void; onClose:()=>void; onJump:(ms:number)=>void}) {
   const price = (v: string) => formatUnits(v, meta.price_scale);
   const fields = row ? [
     ['Open time', utc(row.open_time_ms)], [row.is_closed ? 'Available at' : 'Nominal close boundary', utc(row.available_at_ms)],
@@ -34,36 +36,48 @@ function Inspector({row, annotation, meta, partial, engine, engineError, showDas
   const dashboard=engine?.available?engine.reference_visuals?.dashboard:null;
   const labels:Record<string,string>={ready:'4H readiness',ready_since_ms:'Ready since (availability)',direction:'4H confirmed direction',phase:'4H phase',priming_direction:'4H priming direction',cycle:'4H current cycle',priming_price_units:'Priming invalidation',last_priming_reset_ms:'Last priming reset (availability)',weak_price_units:'Weak target',candidate_strong_price_units:'Candidate Strong',protected_price_units:'Protected Strong',protected_provenance:'Protection provenance',evidence_bull:'Sequential evidence bull',evidence_bear:'Sequential evidence bear',prior_structure_scale:'15M prior structural scale',prior_vol4:'Prior 4H volatility',last_internal_failed_ms:'Last internal Failed CHoCH (availability)',anchor_ms:'Pullback anchor',structural_seen:'Opposite structure seen',progress:'Counter progress',revision:'Pullback revision',processed:'15M processed',first_open_ms:'First processed open',last_open_ms:'Last processed open'};
   return <aside className="inspector">
+    <div className="inspector-head"><strong>Research inspector</strong><button title="Close inspector" aria-label="Close inspector" onClick={onClose}>×</button></div>
+    <nav className="inspector-tabs" aria-label="Inspector sections">{(["state","candle","events","data"] as const).map(t=><button key={t} aria-pressed={tab===t} onClick={()=>onTab(t)}>{t==="state"?"Structure":t==="candle"?"Candle":t==="events"?"Events":"Data"}</button>)}</nav>
+    <div className="inspector-scroll">
+    <section hidden={tab!=="state"}>
+    {engine?.available&&engine.in_range&&<div className="state-summary"><span>15M</span><strong>{engine.snapshot?.decision_state??"Uninitialized"}</strong><span>4H</span><strong>{engine.snapshot?.context_state??"Uninitialized"}</strong><small>{engine.snapshot?"State at "+utc(engine.snapshot.at_ms):"No completed decision yet"}</small></div>}
     {showDashboard&&dashboard&&<><div className="panel-title">V12.1.3 state dashboard</div><dl>{Object.entries(dashboard).map(([k,v])=><div key={k}><dt>{labels[k]??k}</dt><dd>{v===null?'—':k.endsWith('_price_units')?price(String(v)):k.endsWith('_ms')?utc(Number(v)):typeof v==='number'&&!Number.isInteger(v)?v.toFixed(3):String(v)}</dd></div>)}</dl><p className="small muted">Persisted candidate state. Prior scales and availability times are explicit; exact Pine outcome-text fields are not exported.</p></>}
+
+    </section>
+    <section hidden={tab!=="candle"}>
     <div className="panel-title">Candle inspector <span className="tag">UTC</span></div>
     <p className="muted small">Click a candle to inspect its exact values and source minutes.</p>
     {row ? <dl>{fields.map(([key, value]) => <div key={key}><dt>{key}</dt><dd>{value}</dd></div>)}</dl>
       : <p className="muted">No eligible candle selected.</p>}
     {row && !row.is_closed && partial && <p className="small">Observed through {utc(partial.observed_through_ms)} · {row.observed_count}/{partial.elapsed_expected_count} elapsed minutes · {partial.prefix_complete ? 'prefix complete' : 'prefix missing slots'}</p>}
+    </section>
+    <section hidden={tab!=="data"}>
     <div className="section-title">Dataset provenance</div>
     <p className="small">Aggregation V{meta.aggregation_version} · {meta.status.replaceAll('_', ' ')}</p>
     <p className="muted small">Canonical</p><code title={meta.canonical_fingerprint}>{meta.canonical_fingerprint}</code>
     <p className="muted small">Derived</p><code title={meta.derived_fingerprint}>{meta.derived_fingerprint}</code>
     <p className="muted small">Quality evidence</p><code>{meta.quality_fingerprint ?? 'Not available'}</code>
+    </section>
+    <section hidden={tab!=="state"&&tab!=="events"&&tab!=="data"}>
     <div className="section-title">Market engine</div>
     {engineError ? <p className="error">{engineError}</p> : !engine ? <p className="muted small">No engine selected.</p> :
       !engine.available ? <p className="muted small">{engine.reason}</p> :
       <><p className="warning small">{engine.diagnostic_only ? "Diagnostic only · NOT SMC" : ((engine.engine_id==="reference15-primary4"||engine.engine_id==="reference15-pine")?"V12.1.3 15M + 4H Goal 1 candidate · parity not verified":"V12.1.3 15M candidate · parity not verified")}</p>
       <p className="small">{engine.engine_id}{engine.primary_mode ? " · "+engine.primary_mode : ""}{engine.initialization_profile ? " · "+engine.initialization_profile.replaceAll("_"," ") : ""}{engine.tick_units ? " · tick "+formatUnits(String(engine.tick_units),meta.price_scale) : ""}</p><code>{engine.run_fingerprint}</code>
       <p className="small muted">Coverage: {utc(engine.start_ms)} to {utc(engine.end_ms)}</p>
-      {engine.settings&&<details><summary>Run settings (immutable)</summary><dl>{Object.entries({...engine.settings,...Object.fromEntries(Object.entries(engine.primary_settings??{}).map(([k,v])=>["4H "+k,v]))}).map(([k,v])=><div key={k}><dt>{k.replaceAll("_"," ")}</dt><dd>{String(v)}</dd></div>)}</dl>{engine.reference_source_sha256&&<><p className="small muted">Pine source hash</p><code>{engine.reference_source_sha256}</code></>}</details>}
+      {tab==="data"&&engine.settings&&<details><summary>Run settings (immutable)</summary><dl>{Object.entries({...engine.settings,...Object.fromEntries(Object.entries(engine.primary_settings??{}).map(([k,v])=>["4H "+k,v]))}).map(([k,v])=><div key={k}><dt>{k.replaceAll("_"," ")}</dt><dd>{String(v)}</dd></div>)}</dl>{engine.reference_source_sha256&&<><p className="small muted">Pine source hash</p><code>{engine.reference_source_sha256}</code></>}</details>}
       {!engine.in_range ? <p>Cutoff outside selected engine run.</p> : <>
-        <p>15M: {engine.snapshot?.decision_state ?? 'uninitialized'} · 4H: {engine.snapshot?.context_state ?? 'uninitialized'}</p>
-        <p className="small muted">{engine.snapshot ? 'State at '+utc(engine.snapshot.at_ms) : 'No completed decision yet'}</p>
+        {tab==="state"&&<>
         {engine.snapshot?.diagnostics.map((note,i)=><p key={i} className="small">{note}</p>)}
         <details><summary>Active levels ({engine.snapshot?.levels.length ?? 0})</summary>
           {engine.snapshot?.levels.map(l=><div key={l.level_id} className="engine-detail"><b>{l.timeframe} · {l.role}</b><div>{formatUnits(l.price_units,meta.price_scale)}</div><div>Origin: {utc(l.origin_ms)}</div>{l.source_minute_ms!=null&&<div>Source minute: {utc(l.source_minute_ms)}</div>}{l.provenance&&<div>Provenance: {l.provenance}</div>}<div>Qualified: {utc(l.qualified_at_ms)}</div></div>)}
-        </details>
-        <details><summary>Events in window ({engine.events.length})</summary>
-          {engine.events.slice(-100).reverse().map(e=><div key={e.event_id} className="engine-detail"><b>{e.timeframe} · {e.kind}</b><div>{formatUnits(e.level_price_units,meta.price_scale)}</div><div>Origin: {utc(e.origin_ms)}</div>{e.source_minute_ms!=null&&<div>Source minute: {utc(e.source_minute_ms)}</div>}{e.provenance&&<div>Provenance: {e.provenance}</div>}<div>Qualified: {utc(e.qualified_at_ms)}</div><div>Line start: {utc(eventLineOrigin(e))}</div><div>Trigger open: {utc(e.trigger_open_ms)}</div><div>Confirmed: {utc(e.confirmed_at_ms)}</div>{e.promoted&&<div>Promoted {e.promoted.role}: {formatUnits(e.promoted.price_units,meta.price_scale)} · {utc(e.promoted.origin_ms)}</div>}{e.transition_anchor_ms!=null&&<div>Transition trigger: {utc(e.transition_anchor_ms)}</div>}<div>{e.reason}</div></div>)}
+        </details></>}
+        {tab==="events"&&<details open><summary>Events in window ({engine.events.length})</summary>
+          {engine.events.slice(-100).reverse().map(e=><div key={e.event_id} className="engine-detail"><b>{e.timeframe} · {e.kind}</b><div>{formatUnits(e.level_price_units,meta.price_scale)}</div><div>Origin: {utc(e.origin_ms)}</div>{e.source_minute_ms!=null&&<div>Source minute: {utc(e.source_minute_ms)}</div>}{e.provenance&&<div>Provenance: {e.provenance}</div>}<div>Qualified: {utc(e.qualified_at_ms)}</div><div>Line start: {utc(eventLineOrigin(e))}</div><div>Trigger open: {utc(e.trigger_open_ms)}</div><div>Confirmed: {utc(e.confirmed_at_ms)}</div>{e.promoted&&<div>Promoted {e.promoted.role}: {formatUnits(e.promoted.price_units,meta.price_scale)} · {utc(e.promoted.origin_ms)}</div>}{e.transition_anchor_ms!=null&&<div>Transition trigger: {utc(e.transition_anchor_ms)}</div>}<div>{e.reason}</div><button className="event-jump" onClick={()=>onJump(e.confirmed_at_ms)}>Go to confirmation</button></div>)}
           {engine.events.length>100 && <p className="small muted">Latest 100 listed; chart receives all eligible events.</p>}
-        </details>
+        </details>}
       </>}</>}
+    </section></div>
   </aside>;
 }
 
@@ -80,6 +94,13 @@ function Workspace({meta}: {meta: Metadata}) {
     try { return readPreferences(localStorage.getItem('research-poc-display-v1')); }
     catch { return readPreferences(null); }
   });
+  const [appearance,setAppearance]=useState(()=>{try{return readAppearance(localStorage.getItem('research-poc-appearance-v1'));}catch{return readAppearance(null);}});
+  const [inspectorTab,setInspectorTab]=useState<InspectorTab>('state');
+  const [hovered,setHovered]=useState<number|null>(null);
+  const [choosingReplay,setChoosingReplay]=useState(false);
+  const [showLayers,setShowLayers]=useState(false);
+  const [focusChart,setFocusChart]=useState(false);
+  const [viewReset,setViewReset]=useState(0);
   const [playing, setPlaying] = useState(false);
   const [stepMinutes, setStepMinutes] = useState<1 | 15 | 240>(15);
   const [showDeveloping, setShowDeveloping] = useState(true);
@@ -102,6 +123,7 @@ function Workspace({meta}: {meta: Metadata}) {
     try { localStorage.setItem('research-poc-display-v1', JSON.stringify(prefs)); }
     catch { /* Storage disabled: preferences are session-only. */ }
   }, [prefs]);
+  useEffect(()=>{try{localStorage.setItem('research-poc-appearance-v1',JSON.stringify(appearance));}catch{/* optional */}},[appearance]);
   const path = queryPath(tf, cutoff, pos);
   const key = path + '#' + retry + '#' + showDeveloping;
   useEffect(() => {
@@ -153,6 +175,9 @@ function Workspace({meta}: {meta: Metadata}) {
   const index = page?.rows.findIndex(r=>r.open_time_ms===selected) ?? -1;
   const selectedIndex = index>=0 ? index : (page?.rows.length??0)-1;
   const row = selectedPartial ? partial.row : page?.rows[selectedIndex] ?? partial?.row;
+  const hoveredRow=partial&&hovered===partial.row.open_time_ms?partial.row:displayPage?.rows.find(r=>r.open_time_ms===hovered);
+  const headerRow=hoveredRow??row;
+  const change=headerRow?priceChange(headerRow.open_price_units,headerRow.close_price_units):null;
   const annotation = row && !row.is_closed ? partial?.annotation : page?.inspection_metadata.annotations[selectedIndex];
   const rangeStart = first?.open_time_ms ?? partial?.row.open_time_ms ?? Math.max(0,cutoff-1);
   const rangeEnd = Math.max(rangeStart+1, partial ? cutoff : last?.available_at_ms ?? cutoff);
@@ -168,12 +193,12 @@ function Workspace({meta}: {meta: Metadata}) {
   },[overlayKey,engineId,cutoff,meta]);
   const engineCurrent = overlayKey && engineResult?.key===overlayKey ? engineResult : undefined;
   const engine = engineCurrent?.value;
-  const enabled = (tf:string)=>tf==='15m'?overlay15:overlay4h;
+  const enabled = useCallback((tf:string)=>tf==='15m'?overlay15:overlay4h,[overlay15,overlay4h]);
   const displayStart=combined?(displayStartOverride??(engine?.available?engine.start_ms:0)):0;
   const visual=engine?.available?engine.reference_visuals:null;
-  const events = engine?.available && engine.in_range ? engine.events.filter(e=>enabled(e.timeframe)&&e.confirmed_at_ms>=displayStart) : [];
-  const levels = engine?.available && engine.in_range && !visual ? (engine.snapshot?.levels??[]).filter(l=>enabled(l.timeframe)) : [];
-  const drawings=visual?visibleDrawings(visual,{start:displayStart,weakStrong,swings,candidates}):[];
+  const events=useMemo(()=>engine?.available&&engine.in_range?engine.events.filter(e=>enabled(e.timeframe)&&e.confirmed_at_ms>=displayStart):[],[engine,enabled,displayStart]);
+  const levels=useMemo(()=>engine?.available&&engine.in_range&&!visual?(engine.snapshot?.levels??[]).filter(l=>enabled(l.timeframe)):[],[engine,visual,enabled]);
+  const drawings=useMemo(()=>visual?visibleDrawings(visual,{start:displayStart,weakStrong,swings,candidates}):[],[visual,displayStart,weakStrong,swings,candidates]);
   const goTo = useCallback((value: number) => {
     setCutoff(Math.max(meta.first_ms, Math.min(meta.cutoff_ms, value)));
     setDate(inputUtc(Math.max(meta.first_ms, Math.min(meta.cutoff_ms, value))));
@@ -181,18 +206,29 @@ function Workspace({meta}: {meta: Metadata}) {
     setSelected(null);
     setDateError('');
   }, [meta]);
-  const manualGoTo = useCallback((value: number) => { setPlaying(false); goTo(value); }, [goTo]);
+  const manualGoTo = useCallback((value: number) => { setPlaying(false);setChoosingReplay(false);setHovered(null); goTo(value); }, [goTo]);
+  function selectBar(ms:number){
+    if(choosingReplay){
+      const start=replayStart(page?.rows??[],ms,meta.first_ms,cutoff);
+      if(start!==null)manualGoTo(start);
+      else setDateError('Choose a completed candle in the current chart window.');
+      return;
+    }
+    setSelected(ms);
+    setInspectorTab('candle');
+  }
   useEffect(() => {
-    if (!playing) return;
+    if (!playing||choosingReplay||showRuns) return;
     if (current?.error || engineCurrent?.error || cutoff >= meta.cutoff_ms) { setPlaying(false); return; }
     if (!current?.page || (engineId !== 'off' && !engineCurrent?.value)) return;
     if (engineId !== 'off' && (!engine?.available || !engine.in_range)) { setPlaying(false); return; }
     const timer = setTimeout(() => goTo(stepReplay(cutoff, 1, meta, stepMinutes)), 1000 / prefs.speed);
     return () => clearTimeout(timer);
-  }, [playing, current, cutoff, meta, prefs.speed, goTo, stepMinutes, engineId, engineCurrent, engine]);
+  }, [playing, current, cutoff, meta, prefs.speed, goTo, stepMinutes, engineId, engineCurrent, engine,choosingReplay,showRuns]);
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
-      if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey ||
+      if(event.key==='Escape'&&!showRuns){setChoosingReplay(false);setDateError('');setShowLayers(false);setFocusChart(false);return;}
+      if (showRuns||choosingReplay||event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey ||
           (event.target instanceof HTMLElement && (event.target.isContentEditable ||
            ['INPUT','SELECT','TEXTAREA','BUTTON','A'].includes(event.target.tagName)))) return;
       if (event.code === 'Space' && !event.repeat) {
@@ -205,7 +241,7 @@ function Workspace({meta}: {meta: Metadata}) {
     }
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
-  }, [cutoff, meta, manualGoTo, stepMinutes]);
+  }, [cutoff, meta, manualGoTo, stepMinutes,showRuns,choosingReplay]);
   function jump(event: FormEvent) {
     event.preventDefault();
     try {
@@ -217,62 +253,67 @@ function Workspace({meta}: {meta: Metadata}) {
   function move(direction: 'forward' | 'backward', cursor: number) {
     setPlaying(false);
     setPos({direction, cursor});
-    setSelected(null);
+    setSelected(null);setHovered(null);
   }
 
-  return <main className="workspace">
+  return <main className={"workspace theme-"+appearance.theme+(focusChart?" chart-focus":"")}>
     <header className="topbar">
-      <div className="brand"><span className="brand-mark">R</span><div><strong>Research POC</strong><span>MARKET WORKSPACE</span></div></div>
+      <div className="brand"><span className="brand-mark">R</span><div><strong>Research POC</strong><span>MARKET STRUCTURE LAB</span></div></div>
       <div className="instrument"><strong>{meta.symbol}</strong><span>{meta.market} · Binance</span></div>
-      <div className="top-right"><span className="tag">Historical · UTC</span><span className="tag amber">Inspection only</span></div>
+      <div className="top-right"><span className="tag">Historical · UTC</span><span className="tag amber">Parity pending</span><button title="Switch chart appearance" onClick={()=>setAppearance(p=>({...p,theme:p.theme==="dark"?"light":"dark"}))}>{appearance.theme==="dark"?"☀ Light":"☾ Dark"}</button></div>
     </header>
-    <div className="warning">Provisional research data. Known archive/API disagreements remain flagged. Quality annotations are retrospective, not trading features.</div>
+    <div className="quality-strip" title="Quality annotations are retrospective, not trading features."><span className="quality-dot"/> Provisional historical data <span className="muted">· Archive/API disagreements flagged · Retrospective annotations · Not training-approved</span></div>
     <div className="toolbar">
       <div className="timeframes" aria-label="Display timeframe">{intervals.map(t =>
         <button key={t} className={tf === t ? 'active' : ''} aria-pressed={tf === t}
-          onClick={() => {setPlaying(false); setTf(t); setPos(latest); setSelected(null);}}>{t.toUpperCase()}</button>)}</div>
+          onClick={() => {setPlaying(false); setTf(t); setPos(latest); setSelected(null);setHovered(null);setChoosingReplay(false);}}>{t.toUpperCase()}</button>)}</div>
       <div className="pages">
         <button disabled={!first || !window?.earlier || edgeLoading}
           onClick={() => first && move('backward', first.open_time_ms)}>‹ Earlier</button>
         <button disabled={!last || !window?.later || last.available_at_ms >= cutoff || edgeLoading}
           onClick={() => last && move('forward', last.open_time_ms)}>Later ›</button>
-        <button onClick={() => {setPlaying(false);setPos(latest);setSelected(null);setRetry(n=>n+1);}}>Latest at cutoff</button>
+        <button onClick={() => {setPlaying(false);setChoosingReplay(false);setHovered(null);setPos(latest);setSelected(null);setRetry(n=>n+1);}}>Latest at cutoff</button>
+        <span className="toolbar-separator"/><button title="Reset view to latest loaded candles and autoscale" onClick={()=>setViewReset(n=>n+1)}>Reset view</button>
+        <button aria-pressed={appearance.grid} title="Toggle chart grid" onClick={()=>setAppearance(p=>({...p,grid:!p.grid}))}>Grid</button>
         <button aria-pressed={prefs.volume} onClick={() => setPrefs(p=>({...p,volume:!p.volume}))}>Volume</button>
-        <button aria-pressed={prefs.inspector} onClick={() => setPrefs(p=>({...p,inspector:!p.inspector}))}>Inspector</button>
+        <button aria-pressed={prefs.inspector&&!focusChart} onClick={()=>{if(focusChart){setFocusChart(false);setPrefs(p=>({...p,inspector:true}));}else setPrefs(p=>({...p,inspector:!p.inspector}));}}>Inspector</button>
+        <button aria-pressed={focusChart} onClick={()=>{setFocusChart(v=>!v);setShowLayers(false);}} title="Toggle chart focus mode">{focusChart?"Exit focus":"Focus"}</button>
         <label className="small">Density <select value={prefs.visible} onChange={e=>setPrefs(p=>({...p,visible:Number(e.target.value)}))}>
           <option value={80}>80</option><option value={140}>140</option><option value={250}>250</option>
         </select></label>
       </div>
     </div>
-    <div className={prefs.inspector ? "body" : "body without-inspector"}>
+    <div className={prefs.inspector&&!focusChart ? "body" : "body without-inspector"}>
       <section className="chart-panel">
-        <div className="chart-heading"><div><strong>{meta.symbol} · {tf.toUpperCase()}</strong> <span className="muted">Trade-price candles</span></div>
-          {row && <div className="ohlc">{(['open','high','low','close'] as const).map(k =>
-            <span key={k}>{k[0].toUpperCase()} <b>{formatUnits(row[k === 'open' ? 'open_price_units' : k === 'high' ? 'high_price_units' : k === 'low' ? 'low_price_units' : 'close_price_units'], meta.price_scale)}</b></span>)}</div>}</div>
+        <div className="chart-heading"><div className="chart-symbol"><strong>{meta.symbol} perpetual · {tf.toUpperCase()}</strong> <span className="muted">BINANCE</span></div>
+          {headerRow && <div className="ohlc" title={"Candle "+utc(headerRow.open_time_ms)}>{(['open','high','low','close'] as const).map(k =>
+            <span key={k}>{k[0].toUpperCase()} <b>{formatUnits(headerRow[k === 'open' ? 'open_price_units' : k === 'high' ? 'high_price_units' : k === 'low' ? 'low_price_units' : 'close_price_units'], meta.price_scale)}</b></span>)}{change&&<span className={change.positive?"price-up":"price-down"}>{change.positive?"+":"−"}{formatUnits(change.units,meta.price_scale)} ({change.positive?"+":"−"}{change.percent}%)</span>}</div>}</div>
         <div className="legend small"><span><i className="dot amber-dot"/> Source disagreement</span><span><i className="dot purple-dot"/> Unverified window</span><span><i className="dot yellow-dot"/> Incomplete</span><span><i className="dot gray-dot"/> No trades</span></div>
         <div className="drawing-toolbar" aria-label="Engine overlays">
           <label>Engine <select value={engineId} onChange={e=>{setPlaying(false);setDisplayStartOverride(null);setEngineId(e.target.value as EngineId | 'off');}}>
             <option value="off">Off</option><option value="reference15-primary4">15M + 4H selected full-history run</option><option value="reference15-pine">V12.1.3 fixed-anchor comparison</option><option value="reference15-history">15M full-history candidate</option><option value="reference15-candidate">V12.1.3 May parity candidate</option><option value="diagnostic-range">Diagnostic range (not SMC)</option><option value="diagnostic-close">Diagnostic close (not SMC)</option>
           </select></label>
-          <button onClick={()=>{setPlaying(false);setShowRuns(true);}}>Engine settings / runs</button>
+          <button onClick={()=>{setPlaying(false);setChoosingReplay(false);setShowRuns(true);}}>⚙ Settings / runs</button>
+          <button aria-pressed={showLayers} onClick={()=>setShowLayers(v=>!v)}>Layers {showLayers?"▴":"▾"}</button>
           <button aria-pressed={overlay15} onClick={()=>setOverlay15(v=>!v)}>15M events</button>
           <button disabled={engineId==='reference15-history'||engineId==='reference15-candidate'} aria-pressed={overlay4h && engineId!=='reference15-history'&&engineId!=='reference15-candidate'} onClick={()=>setOverlay4h(v=>!v)}>4H events</button>
           <button aria-pressed={showDeveloping} onClick={()=>{setPlaying(false);setShowDeveloping(v=>!v);}}>Developing candle</button>
           {engine?.available&&engine.initialization_profile&&<span className="small muted">{engine.initialization_profile.replaceAll("_"," ")} · {engine.primary_mode}</span>}
           {engineId!=='off' && <span className="small muted">{engineCurrent?.error ?? (!engine ? 'Loading engine output…' : !engine.available ? engine.reason : engine.in_range ? (engine.diagnostic_only ? 'Diagnostic output only — NOT SMC' : ((engine.engine_id==='reference15-primary4'||engine.engine_id==='reference15-pine')?'15M + 4H Goal 1 candidate · parity pending':'15M reference candidate · parity pending · 4H not implemented')) : 'Outside selected engine run coverage')}</span>}
         </div>
-        {combined&&<div className="drawing-toolbar" aria-label="Reference display options">
+        {combined&&showLayers&&<div className="drawing-toolbar layers-panel" aria-label="Reference display options">
           <button aria-pressed={weakStrong} onClick={()=>setWeakStrong(v=>!v)}>4H Weak / Strong</button>
           <button aria-pressed={swings} onClick={()=>setSwings(v=>!v)}>4H HH / HL / LH / LL</button>
           <button aria-pressed={candidates} onClick={()=>setCandidates(v=>!v)}>Candidate labels</button>
-          <button aria-pressed={showDashboard} onClick={()=>{setShowDashboard(v=>prefs.inspector?!v:true);setPrefs(p=>({...p,inspector:true}));}}>State dashboard</button>
+          <button aria-pressed={showDashboard} onClick={()=>{setShowDashboard(v=>prefs.inspector&&inspectorTab==="state"?!v:true);setPrefs(p=>({...p,inspector:true}));setInspectorTab("state");setFocusChart(false);}}>State dashboard</button>
           {engine?.available&&<><label>Display start (UTC) <input type="datetime-local" value={inputUtc(displayStart)} onChange={e=>{if(e.target.value){try{const t=parseUtc(e.target.value);if(t>=meta.first_ms&&t<=meta.cutoff_ms)setDisplayStartOverride(t);}catch{/* native field may be incomplete */}}}}/></label>
             <button onClick={()=>setDisplayStartOverride(null)}>Reset display start</button></>}
           {engine?.available&&!visual&&<span className="small muted">Visual index not built; showing basic overlays.</span>}
         </div>}
+        {choosingReplay&&<div className="replay-pick-banner">Choose a completed candle. Replay starts at its opening time, with that candle hidden. <button onClick={()=>{setChoosingReplay(false);setDateError('');}}>Cancel (Esc)</button></div>}
         {partial && <div className="small partial-status">Developing {tf.toUpperCase()} · observed through {utc(partial.observed_through_ms)} · {partial.row.observed_count}/{partial.elapsed_expected_count} elapsed minutes · not engine input</div>}
         {!current && displayPage && <div className="small partial-status">Loading cutoff · displaying completed history through {utc(displayPage.as_of_ms)}</div>}
-        {displayPage && (displayPage.rows.length || partial) ? <Chart key={tf} page={displayPage} meta={meta} onSelect={setSelected} onEdge={loadEdge} showVolume={prefs.volume} visible={prefs.visible} canEarlier={!!window?.earlier} canLater={!!window?.later} developing={partial} events={events} levels={levels} drawings={drawings} displayStart={displayStart} followLatest={pos.cursor===null}/>
+        {displayPage && (displayPage.rows.length || partial) ? <Chart key={tf} page={displayPage} meta={meta} onSelect={selectBar} onHover={setHovered} appearance={appearance} viewReset={viewReset} choosingReplay={choosingReplay} onEdge={loadEdge} showVolume={prefs.volume} visible={prefs.visible} canEarlier={!!window?.earlier} canLater={!!window?.later} developing={partial} events={events} levels={levels} drawings={drawings} displayStart={displayStart} followLatest={pos.cursor===null}/>
           : <div className="empty">{current?.error ? <><p>{current.error}</p><button onClick={() => setRetry(n => n+1)}>Retry</button></>
             : page ? <p>No completed observed candle in this page. Return to latest or change cutoff.</p> : <p>Loading historical window…</p>}</div>}
         {edgeError && <div className="edge-notice" role="alert">{edgeError} <button onClick={()=>setEdgeError("")}>Clear error / scroll to retry</button></div>}
@@ -280,15 +321,17 @@ function Workspace({meta}: {meta: Metadata}) {
           <span>{first && last ? utc(first.open_time_ms) + ' → ' + utc(last.open_time_ms) : ''}</span>
           <a href="https://www.tradingview.com/" target="_blank" rel="noreferrer">Charts by TradingView</a></div>
       </section>
-      {prefs.inspector && <Inspector row={row} annotation={annotation} meta={meta} partial={partial} engine={engine} engineError={engineCurrent?.error} showDashboard={showDashboard}/>}
+      {prefs.inspector && !focusChart && <Inspector row={row} annotation={annotation} meta={meta} partial={partial} engine={engine} engineError={engineCurrent?.error} showDashboard={showDashboard} tab={inspectorTab} onTab={setInspectorTab} onClose={()=>setPrefs(p=>({...p,inspector:false}))} onJump={manualGoTo}/>}
     </div>
     {showRuns&&<ReferenceRuns initialProfile={engineId==='reference15-pine'?'pine_reference':'research_full_candidate'} onClose={()=>setShowRuns(false)} onApplied={p=>{setPlaying(false);setEngineId(p==='pine_reference'?'reference15-pine':'reference15-primary4');setDisplayStartOverride(null);setRunRevision(n=>n+1);}}/>}
     <section className="replay">
-      <div className="replay-heading"><strong>Historical replay</strong><span className="tag">{cutoff === meta.cutoff_ms ? 'Dataset end' : 'Replay cutoff'}</span><b>{utc(cutoff)}</b></div>
+      <div className="replay-heading"><strong>Bar replay</strong><span className="tag">{cutoff === meta.cutoff_ms ? 'Dataset end' : 'Replay cutoff'}</span><b>{utc(cutoff)}</b></div>
       <div className="replay-controls">
+        <button aria-pressed={choosingReplay} disabled={!page?.rows.length} onClick={()=>{setPlaying(false);setDateError("");setChoosingReplay(v=>!v);}}>⌖ Select bar</button>
+        <span className="toolbar-separator"/>
         <button disabled={cutoff <= meta.first_ms} onClick={() => manualGoTo(stepReplay(cutoff, -1, meta, stepMinutes))}>‹ Step</button>
         <button disabled={cutoff >= meta.cutoff_ms} onClick={() => manualGoTo(stepReplay(cutoff, 1, meta, stepMinutes))}>Step ›</button>
-        <button aria-pressed={playing} disabled={cutoff >= meta.cutoff_ms} onClick={()=>setPlaying(v=>!v)}>{playing ? 'Pause' : 'Play'}</button>
+        <button aria-pressed={playing} disabled={cutoff >= meta.cutoff_ms||choosingReplay} onClick={()=>setPlaying(v=>!v)}>{playing ? 'Ⅱ Pause' : '▶ Play'}</button>
         <label className="small">Step <select value={stepMinutes} onChange={e=>{setPlaying(false);setStepMinutes(Number(e.target.value) as 1|15|240);}}>
           <option value={1}>1m</option><option value={15}>15m</option><option value={240}>4h</option>
         </select></label>
@@ -301,7 +344,7 @@ function Workspace({meta}: {meta: Metadata}) {
         <button onClick={() => manualGoTo(meta.cutoff_ms)}>Dataset end</button>
       </div>
       {dateError && <p role="alert" className="error">{dateError}</p>}
-      <p className="small muted">Replay clock is independent of display timeframe. Space: play/pause; [ / ]: step. Developing candles use completed 1M observations only; engine decisions remain on the 15M / completed 4H schedule.</p>
+      <details className="replay-help small muted"><summary>Replay & keyboard shortcuts</summary>Space: play/pause · [ / ]: step · Esc: cancel bar selection or focus. Replay clock is independent of chart timeframe. Developing candles use completed 1M observations only; engine decisions remain on the 15M / completed 4H schedule.</details>
     </section>
   </main>;
 }

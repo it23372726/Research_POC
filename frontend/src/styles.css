@@ -70,3 +70,63 @@ button[aria-pressed="true"]{border-color:#42799c;background:#23445d;color:#c9eaf
 .partial-status{padding:5px 12px;color:#a9c8ef;background:#152538}.engine-detail{padding:7px 0;border-bottom:1px solid #303b4c;font-size:11px;overflow-wrap:anywhere}.inspector details{margin:8px 0}.inspector summary{cursor:pointer}
 
 .run-modal{position:fixed;inset:0;background:#090d15bb;z-index:100;display:grid;place-items:center;padding:24px}.run-dialog{width:min(780px,100%);max-height:90vh;overflow:auto;background:#141c28;border:1px solid #344459;border-radius:8px;padding:22px;box-shadow:0 12px 48px #0007}.run-heading,.run-actions{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.run-heading h2{margin:0}.run-dialog fieldset{border:0;padding:0;min-width:0;display:grid;gap:14px}.run-dialog label{display:grid;gap:5px;font-size:12px}.run-dialog select{width:100%;min-width:0}.run-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}.run-grid input{width:100%}.run-success{color:#72d7ac}.run-dialog h3{margin:8px 0 0}.run-dialog input[type=checkbox]{width:16px;height:16px}
+
+
+/* Chart-first workspace skin; no calculation or data changes. */
+.workspace{--surface:#131722;--panel:#1b1f2a;--raised:#222735;--line:#303746;--ink:#e2e5ed;--subtle:#a3aabb;--accent:#7ba7f8;--selected:#253957;--field:#181d28;--good:#35bca2;--bad:#fa7580;--notice:#e8b875;color:var(--ink);background:var(--surface);font-size:12px;height:100dvh;min-height:540px;overflow:hidden}
+.workspace.theme-light{--surface:#fff;--panel:#f8f9fc;--raised:#edf0f5;--line:#dce1e9;--ink:#202632;--subtle:#596474;--accent:#225bd0;--selected:#e2ebff;--field:#fff;--good:#087d69;--bad:#c42336;--notice:#8a5510;color-scheme:light}
+.workspace button,.workspace input,.workspace select{background:var(--field);color:var(--ink);border:1px solid var(--line);border-radius:5px;min-height:28px}
+.workspace button{padding:5px 8px;font-weight:500}
+.workspace button:hover:not(:disabled){background:var(--raised)}
+.workspace button[aria-pressed=true],.workspace button.active{background:var(--selected);border-color:var(--accent);color:var(--accent)}
+.workspace button:focus-visible,.workspace select:focus-visible,.workspace input:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.workspace input{color-scheme:dark}.workspace.theme-light input{color-scheme:light}
+.workspace .muted,.workspace dt,.workspace .chart-footer,.workspace .legend,.workspace .ohlc{color:var(--subtle)}
+.workspace a,.workspace code{color:var(--accent)}
+.workspace .topbar,.workspace .toolbar,.workspace .replay{background:var(--panel);border-color:var(--line)}
+.workspace .topbar{padding:7px 12px;gap:22px;min-height:46px}
+.workspace .brand-mark{width:29px;height:29px;border-radius:6px;background:#345ed0;color:#fff;font-size:16px}
+.workspace .brand div{gap:2px}.workspace .brand strong{font-size:13px}
+.workspace .brand span:not(.brand-mark),.workspace .instrument span{font-size:9px;color:var(--subtle)}
+.workspace .instrument strong{font-size:14px}
+.workspace .tag{background:var(--raised);border-color:var(--line);color:var(--subtle);font-size:10px}.workspace .tag.amber{color:var(--notice)}
+.workspace .quality-strip{padding:4px 12px;color:var(--notice);background:var(--surface);border-bottom:1px solid var(--line);font-size:11px;display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+.quality-dot{width:6px;height:6px;background:#d99b38;border-radius:50%;flex:none}
+.workspace .toolbar{padding:5px 8px;gap:8px}.workspace .timeframes,.workspace .pages{gap:3px}
+.workspace .timeframes button{min-width:30px;background:transparent;border-color:transparent}
+.workspace .timeframes button.active{background:var(--selected);border-color:transparent;color:var(--accent)}
+.toolbar-separator{height:22px;width:1px;background:var(--line);margin:0 4px;flex:none}
+.workspace .body{grid-template-columns:minmax(0,1fr) 320px}.workspace .body.without-inspector{grid-template-columns:minmax(0,1fr)}
+.workspace .chart-panel{background:var(--surface)}.workspace .chart-heading{padding:9px 11px 4px;gap:12px}
+.chart-symbol{display:flex;align-items:center;gap:7px}.workspace .chart-heading strong{font-size:14px}
+.workspace .ohlc{gap:8px;font-size:11px}.workspace .ohlc b{color:var(--ink)}
+.price-up{color:var(--good);font-weight:600}.price-down{color:var(--bad);font-weight:600}
+.workspace .legend{padding:3px 11px 5px;gap:10px;font-size:10px}.workspace .legend .dot{width:6px;height:6px}
+.workspace .drawing-toolbar{padding:4px 9px;gap:5px;border-color:var(--line)}
+.workspace .drawing-toolbar select{max-width:285px}.workspace .drawing-toolbar button{padding:4px 7px;font-size:11px}
+.workspace .layers-panel{background:var(--panel);padding:7px 9px}
+.workspace .chart-footer{border-color:var(--line);padding:4px 10px;font-size:10px}
+.workspace .inspector{background:var(--panel);border-color:var(--line);padding:0;display:flex;flex-direction:column;overflow:hidden;min-height:0}
+.inspector-head{display:flex;justify-content:space-between;align-items:center;padding:8px 11px;border-bottom:1px solid var(--line)}
+.inspector-head strong{font-size:13px}.workspace .inspector-head button{border:0;background:transparent;font-size:18px;padding:0 7px}
+.inspector-tabs{display:grid;grid-template-columns:repeat(4,1fr);padding:5px 6px;gap:3px;border-bottom:1px solid var(--line)}
+.workspace .inspector-tabs button{background:transparent;border-color:transparent;padding:6px 4px;min-width:0;font-size:11px}
+.workspace .inspector-tabs button[aria-pressed=true]{background:var(--selected);color:var(--accent)}
+.inspector-scroll{padding:10px 12px;overflow:auto;min-height:0;flex:1}
+.workspace .panel-title,.workspace .section-title{font-size:12px}.workspace .section-title{margin-top:13px;padding-top:9px;border-color:var(--line)}
+.workspace .inspector dl{margin:8px 0}.workspace .inspector dl div{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px;align-items:baseline;padding:5px 0;border-color:var(--line)}
+.workspace .inspector dd{text-align:right;font-size:11px}.workspace .inspector dt{font-size:11px}
+.state-summary{display:grid;grid-template-columns:32px 1fr;align-items:center;gap:6px;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--surface);margin-bottom:12px}
+.state-summary span{color:var(--subtle);font-size:11px}.state-summary strong{font-size:12px;overflow-wrap:anywhere}
+.state-summary small{grid-column:1/-1;color:var(--subtle);padding-top:4px;font-size:10px}
+.workspace .engine-detail{border-color:var(--line);line-height:1.5}.workspace .engine-detail b{font-size:12px}.workspace .event-jump{margin-top:5px;color:var(--accent)}
+.workspace .warning{background:var(--raised);color:var(--notice);border-color:var(--line);padding:7px}
+.workspace .partial-status{background:var(--raised);color:var(--accent)}.workspace .error{color:var(--bad)}
+.workspace .replay{padding:7px 10px}.workspace .replay-heading{gap:7px;margin-bottom:5px}.workspace .replay-heading b{font-variant-numeric:tabular-nums}
+.workspace .replay-controls{gap:5px}.workspace .replay-help{margin-top:5px;font-size:10px}.workspace .replay-help summary{cursor:pointer}
+.replay-pick-banner{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 10px;color:var(--accent);background:var(--selected)}
+.replay-select,.replay-select canvas{cursor:crosshair!important}
+.workspace .run-dialog{background:var(--panel);border-color:var(--line);color:var(--ink)}.workspace .run-success{color:var(--good)}.workspace .empty{color:var(--subtle)}
+.workspace.chart-focus .brand div,.workspace.chart-focus .instrument span{display:none}.workspace.chart-focus .topbar{min-height:35px;padding-block:3px}.workspace.chart-focus .legend{display:none}
+@media(max-width:1100px){.workspace .body{grid-template-columns:minmax(0,1fr) 285px}.workspace .body.without-inspector{grid-template-columns:minmax(0,1fr)}.workspace .topbar{gap:12px}.workspace .drawing-toolbar select{max-width:230px}}
+@media(max-width:650px){.workspace{height:auto;min-height:100dvh;overflow:visible}.workspace .body{display:flex;flex-direction:column}.workspace .chart-panel{min-height:460px}.workspace .inspector{max-height:370px;border-top:1px solid var(--line);border-left:0}.workspace .chart{height:360px;flex:none}.workspace .run-modal{padding:8px}.workspace .run-dialog{padding:12px}}
