@@ -44,7 +44,7 @@ function Inspector({row, annotation, meta, partial, engine, engineError}: {row?:
     {engineError ? <p className="error">{engineError}</p> : !engine ? <p className="muted small">No engine selected.</p> :
       !engine.available ? <p className="muted small">{engine.reason}</p> :
       <><p className="warning small">{engine.diagnostic_only ? "Diagnostic only · NOT SMC" : "V12.1.3 15M candidate · parity not verified"}</p>
-      <p className="small">{engine.engine_id}{engine.tick_units ? " · tick "+formatUnits(String(engine.tick_units),meta.price_scale) : ""}</p><code>{engine.run_fingerprint}</code>
+      <p className="small">{engine.engine_id}{engine.initialization_profile ? " · "+engine.initialization_profile.replaceAll("_"," ") : ""}{engine.tick_units ? " · tick "+formatUnits(String(engine.tick_units),meta.price_scale) : ""}</p><code>{engine.run_fingerprint}</code>
       <p className="small muted">Coverage: {utc(engine.start_ms)} to {utc(engine.end_ms)}</p>
       {!engine.in_range ? <p>Cutoff outside selected engine run.</p> : <>
         <p>15M: {engine.snapshot?.decision_state ?? 'uninitialized'} · 4H: {engine.snapshot?.context_state ?? 'uninitialized'}</p>
@@ -77,7 +77,7 @@ function Workspace({meta}: {meta: Metadata}) {
   const [playing, setPlaying] = useState(false);
   const [stepMinutes, setStepMinutes] = useState<1 | 15 | 240>(15);
   const [showDeveloping, setShowDeveloping] = useState(true);
-  const [engineId, setEngineId] = useState<EngineId | 'off'>('off');
+  const [engineId, setEngineId] = useState<EngineId | 'off'>('reference15-history');
   const [overlay15, setOverlay15] = useState(true);
   const [overlay4h, setOverlay4h] = useState(true);
   const [engineResult, setEngineResult] = useState<{key:string; value?:EngineResult; error?:string}>();
@@ -235,10 +235,10 @@ function Workspace({meta}: {meta: Metadata}) {
         <div className="legend small"><span><i className="dot amber-dot"/> Source disagreement</span><span><i className="dot purple-dot"/> Unverified window</span><span><i className="dot yellow-dot"/> Incomplete</span><span><i className="dot gray-dot"/> No trades</span></div>
         <div className="drawing-toolbar" aria-label="Engine overlays">
           <label>Engine <select value={engineId} onChange={e=>{setPlaying(false);setEngineId(e.target.value as EngineId | 'off');}}>
-            <option value="off">Off</option><option value="reference15-candidate">V12.1.3 15M candidate</option><option value="diagnostic-range">Diagnostic range (not SMC)</option><option value="diagnostic-close">Diagnostic close (not SMC)</option>
+            <option value="off">Off</option><option value="reference15-history">15M full-history candidate</option><option value="reference15-candidate">V12.1.3 May parity candidate</option><option value="diagnostic-range">Diagnostic range (not SMC)</option><option value="diagnostic-close">Diagnostic close (not SMC)</option>
           </select></label>
           <button aria-pressed={overlay15} onClick={()=>setOverlay15(v=>!v)}>15M events</button>
-          <button disabled={engineId==='reference15-candidate'} aria-pressed={overlay4h && engineId!=='reference15-candidate'} onClick={()=>setOverlay4h(v=>!v)}>4H events</button>
+          <button disabled={engineId.startsWith('reference15-')} aria-pressed={overlay4h && !engineId.startsWith('reference15-')} onClick={()=>setOverlay4h(v=>!v)}>4H events</button>
           <button aria-pressed={showDeveloping} onClick={()=>{setPlaying(false);setShowDeveloping(v=>!v);}}>Developing candle</button>
           {engineId!=='off' && <span className="small muted">{engineCurrent?.error ?? (!engine ? 'Loading engine output…' : !engine.available ? engine.reason : engine.in_range ? (engine.diagnostic_only ? 'Diagnostic output only — NOT SMC' : '15M reference candidate · parity pending · 4H not implemented') : 'Outside selected engine run coverage')}</span>}
         </div>
@@ -267,6 +267,7 @@ function Workspace({meta}: {meta: Metadata}) {
           <option value={1}>1×</option><option value={2}>2×</option><option value={4}>4×</option>
         </select></label>
         <form onSubmit={jump}><label htmlFor="utc-date">Jump (UTC)</label><input id="utc-date" type="datetime-local" value={date} onChange={e => setDate(e.target.value)}/><button type="submit">Go</button></form>
+        {engine?.available && <button onClick={()=>manualGoTo(engine.start_ms)}>Engine start</button>}
         <button onClick={() => manualGoTo(1714521600000)}>Reference start</button>
         <button onClick={() => manualGoTo(meta.cutoff_ms)}>Dataset end</button>
       </div>

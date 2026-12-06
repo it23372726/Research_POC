@@ -2,7 +2,7 @@ import type {Annotation, Candle, Interval, Metadata} from './model';
 
 export type Developing = {row:Candle; observed_through_ms:number; elapsed_expected_count:number;
   prefix_complete:boolean; annotation:Annotation};
-export type EngineId = 'diagnostic-range' | 'diagnostic-close' | 'reference15-candidate';
+export type EngineId = 'diagnostic-range' | 'diagnostic-close' | 'reference15-candidate' | 'reference15-history';
 export type StructuralEvent = {event_id:string; kind:string; timeframe:'15m'|'4h'; direction:'above'|'below';
   level_price_units:string; origin_ms:number; qualified_at_ms:number; confirmed_at_ms:number;
   trigger_open_ms:number; reason:string; source_minute_ms?:number; provenance?:string;
@@ -12,7 +12,7 @@ export type StructuralLevel = {level_id:string; timeframe:'15m'|'4h'; role:strin
 export type Snapshot = {at_ms:number; decision_state:string; context_state:string;
   levels:StructuralLevel[]; diagnostics:string[]};
 export type EngineResult = {available:false; reason:string} | {available:true; in_range:boolean;
-  diagnostic_only:boolean; reference_parity_verified?:boolean; research_accepted?:boolean; tick_units?:number; engine_id:EngineId; run_fingerprint:string; start_ms:number; end_ms:number;
+  diagnostic_only:boolean; reference_parity_verified?:boolean; research_accepted?:boolean; tick_units?:number; initialization_profile?:string; engine_id:EngineId; run_fingerprint:string; start_ms:number; end_ms:number;
   as_of_ms:number; canonical_fingerprint:string; derived_fingerprint:string; quality_fingerprint:string|null;
   snapshot:Snapshot|null; events:StructuralEvent[]};
 const widths:Record<Interval,number>={'1m':60000,'5m':300000,'15m':900000,'30m':1800000,
@@ -54,9 +54,10 @@ export function enginePath(id:EngineId,start:number,end:number,cutoff:number):st
 export function checkedEngine(value:unknown,id:EngineId,cutoff:number,meta:Metadata):EngineResult {
   const r=value as EngineResult;
   if (r?.available===false && typeof r.reason==='string') return r;
-  const reference=id==='reference15-candidate';
+  const reference=id==='reference15-candidate'||id==='reference15-history';
   if (!r || r.available!==true || r.diagnostic_only!==!reference || r.engine_id!==id ||
       (reference && (r.reference_parity_verified!==false || r.research_accepted!==false || !safe(r.tick_units) || r.tick_units===0)) ||
+      (id==='reference15-history' && !['pine_reference','research_full_candidate'].includes(r.initialization_profile??'')) ||
       r.as_of_ms!==cutoff || r.canonical_fingerprint!==meta.canonical_fingerprint ||
       r.derived_fingerprint!==meta.derived_fingerprint || r.quality_fingerprint!==meta.quality_fingerprint ||
       !safe(r.start_ms)||!safe(r.end_ms)||r.start_ms>=r.end_ms ||

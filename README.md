@@ -30,3 +30,6 @@ Manual drawing tools are no longer part of the active interface. For causal deve
 
 ## Reference candidate development
 The first 15M V12.1.3 candidate is on engine/v12-reference. Run `bash scripts/verify-reference-workspace.sh` then `bash scripts/dev.sh` from root. See [reference candidate](docs/REFERENCE15.md). Candidate only: 4H structure and TradingView parity remain pending.
+
+## Full-history analysed candidate dataset
+Use `bash scripts/verify-history-workspace.sh` then `bash scripts/dev.sh` from root on engine/v12-reference. See [analysed dataset](docs/ANALYSED_DATASET.md). Candidate export only, not research or training approved.

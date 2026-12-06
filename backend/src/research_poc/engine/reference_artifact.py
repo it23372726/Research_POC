@@ -122,13 +122,13 @@ def level(p,role):
             "qualified_at_ms":p["qualified_bar_ms"]+M15,"provenance":p["provenance"]}
 
 
-def project(artifact,start,end,cutoff):
+def project(artifact,start,end,cutoff, *, selected_rows=None):
     if artifact is None:
         return {"available":False,"reason":"No local 15M reference candidate run selected"}
     key,report=artifact
     covered=report["start_ms"]<=cutoff<=report["end_ms"]
     count=(cutoff-report["start_ms"])//M15 if covered else 0
-    eligible=report["trace"][:count]
+    eligible=(report["trace"][:count] if selected_rows is None else selected_rows) if covered else []
     events=[]
     for r in eligible:
         e=r["event"]

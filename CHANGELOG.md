@@ -1,5 +1,10 @@
 # Changelog
 
+## Full-history analysed candidate dataset
+- Added bounded monthly typed state/event/pivot Parquet export and separate initialization profiles.
+- Added fingerprinted full-history as-of chart projection and independent prefix replay check.
+- Recorded target May reference verification; full-history candidate execution pending. No 4h structural parser, strategy or ML work.
+
 ## V12.1.3 15M candidate
 - Recorded verified replay/diagnostic workspace on target (113 backend, 24 frontend tests).
 - Ported 15m volatility, DC and internal structural state candidate with separate fixed-anchor artifacts and chart overlays.

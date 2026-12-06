@@ -363,7 +363,9 @@ class Internal:
 
 class Reference15:
     """Fixed-anchor, complete-slot candidate port; stops on gaps, no invented repairs."""
-    def __init__(self,settings):
+    def __init__(self,settings, *, start_ms=START):
+        if type(start_ms) is not int or start_ms < 0 or start_ms % H4:
+            raise ValueError("initialization must align to a UTC 4h boundary")
         self.settings=settings
         self.noise=Noise()
         self.atr15=ATR()
@@ -372,7 +374,7 @@ class Reference15:
         self.evidence=Evidence()
         self.dc=DirectionalChange()
         self.internal=Internal()
-        self.next_open=START
+        self.next_open=start_ms
         self.block=[]
 
     def step(self,bar:CompletedCandle):
