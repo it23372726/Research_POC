@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { extendWindow, startWindow, readPreferences } from './window';
 import type { CandleWindow, Direction } from './window';
-import { checkedDeveloping, checkedEngine, enginePath } from './replay';
+import { checkedDeveloping, checkedEngine, enginePath, eventLineOrigin } from './replay';
 import type { Developing, EngineId, EngineResult } from './replay';
 import type { FormEvent } from 'react';
 import { Chart } from './Chart';
@@ -43,9 +43,10 @@ function Inspector({row, annotation, meta, partial, engine, engineError}: {row?:
     <div className="section-title">Market engine</div>
     {engineError ? <p className="error">{engineError}</p> : !engine ? <p className="muted small">No engine selected.</p> :
       !engine.available ? <p className="muted small">{engine.reason}</p> :
-      <><p className="warning small">{engine.diagnostic_only ? "Diagnostic only · NOT SMC" : (engine.engine_id==="reference15-primary4"?"V12.1.3 15M + 4H Goal 1 candidate · parity not verified":"V12.1.3 15M candidate · parity not verified")}</p>
+      <><p className="warning small">{engine.diagnostic_only ? "Diagnostic only · NOT SMC" : ((engine.engine_id==="reference15-primary4"||engine.engine_id==="reference15-pine")?"V12.1.3 15M + 4H Goal 1 candidate · parity not verified":"V12.1.3 15M candidate · parity not verified")}</p>
       <p className="small">{engine.engine_id}{engine.primary_mode ? " · "+engine.primary_mode : ""}{engine.initialization_profile ? " · "+engine.initialization_profile.replaceAll("_"," ") : ""}{engine.tick_units ? " · tick "+formatUnits(String(engine.tick_units),meta.price_scale) : ""}</p><code>{engine.run_fingerprint}</code>
       <p className="small muted">Coverage: {utc(engine.start_ms)} to {utc(engine.end_ms)}</p>
+      {engine.settings&&<details><summary>Run settings (immutable)</summary><dl>{Object.entries({...engine.settings,...Object.fromEntries(Object.entries(engine.primary_settings??{}).map(([k,v])=>["4H "+k,v]))}).map(([k,v])=><div key={k}><dt>{k.replaceAll("_"," ")}</dt><dd>{String(v)}</dd></div>)}</dl>{engine.reference_source_sha256&&<><p className="small muted">Pine source hash</p><code>{engine.reference_source_sha256}</code></>}</details>}
       {!engine.in_range ? <p>Cutoff outside selected engine run.</p> : <>
         <p>15M: {engine.snapshot?.decision_state ?? 'uninitialized'} · 4H: {engine.snapshot?.context_state ?? 'uninitialized'}</p>
         <p className="small muted">{engine.snapshot ? 'State at '+utc(engine.snapshot.at_ms) : 'No completed decision yet'}</p>
@@ -54,7 +55,7 @@ function Inspector({row, annotation, meta, partial, engine, engineError}: {row?:
           {engine.snapshot?.levels.map(l=><div key={l.level_id} className="engine-detail"><b>{l.timeframe} · {l.role}</b><div>{formatUnits(l.price_units,meta.price_scale)}</div><div>Origin: {utc(l.origin_ms)}</div>{l.source_minute_ms!=null&&<div>Source minute: {utc(l.source_minute_ms)}</div>}{l.provenance&&<div>Provenance: {l.provenance}</div>}<div>Qualified: {utc(l.qualified_at_ms)}</div></div>)}
         </details>
         <details><summary>Events in window ({engine.events.length})</summary>
-          {engine.events.slice(-100).reverse().map(e=><div key={e.event_id} className="engine-detail"><b>{e.timeframe} · {e.kind}</b><div>{formatUnits(e.level_price_units,meta.price_scale)}</div><div>Origin: {utc(e.origin_ms)}</div>{e.source_minute_ms!=null&&<div>Source minute: {utc(e.source_minute_ms)}</div>}{e.provenance&&<div>Provenance: {e.provenance}</div>}<div>Qualified: {utc(e.qualified_at_ms)}</div><div>Confirmed: {utc(e.confirmed_at_ms)}</div>{e.promoted&&<div>Promoted {e.promoted.role}: {formatUnits(e.promoted.price_units,meta.price_scale)} · {utc(e.promoted.origin_ms)}</div>}{e.transition_anchor_ms!=null&&<div>Transition trigger: {utc(e.transition_anchor_ms)}</div>}<div>{e.reason}</div></div>)}
+          {engine.events.slice(-100).reverse().map(e=><div key={e.event_id} className="engine-detail"><b>{e.timeframe} · {e.kind}</b><div>{formatUnits(e.level_price_units,meta.price_scale)}</div><div>Origin: {utc(e.origin_ms)}</div>{e.source_minute_ms!=null&&<div>Source minute: {utc(e.source_minute_ms)}</div>}{e.provenance&&<div>Provenance: {e.provenance}</div>}<div>Qualified: {utc(e.qualified_at_ms)}</div><div>Line start: {utc(eventLineOrigin(e))}</div><div>Trigger open: {utc(e.trigger_open_ms)}</div><div>Confirmed: {utc(e.confirmed_at_ms)}</div>{e.promoted&&<div>Promoted {e.promoted.role}: {formatUnits(e.promoted.price_units,meta.price_scale)} · {utc(e.promoted.origin_ms)}</div>}{e.transition_anchor_ms!=null&&<div>Transition trigger: {utc(e.transition_anchor_ms)}</div>}<div>{e.reason}</div></div>)}
           {engine.events.length>100 && <p className="small muted">Latest 100 listed; chart receives all eligible events.</p>}
         </details>
       </>}</>}
@@ -235,12 +236,13 @@ function Workspace({meta}: {meta: Metadata}) {
         <div className="legend small"><span><i className="dot amber-dot"/> Source disagreement</span><span><i className="dot purple-dot"/> Unverified window</span><span><i className="dot yellow-dot"/> Incomplete</span><span><i className="dot gray-dot"/> No trades</span></div>
         <div className="drawing-toolbar" aria-label="Engine overlays">
           <label>Engine <select value={engineId} onChange={e=>{setPlaying(false);setEngineId(e.target.value as EngineId | 'off');}}>
-            <option value="off">Off</option><option value="reference15-primary4">15M + 4H Goal 1 candidate</option><option value="reference15-history">15M full-history candidate</option><option value="reference15-candidate">V12.1.3 May parity candidate</option><option value="diagnostic-range">Diagnostic range (not SMC)</option><option value="diagnostic-close">Diagnostic close (not SMC)</option>
+            <option value="off">Off</option><option value="reference15-primary4">15M + 4H selected full-history run</option><option value="reference15-pine">V12.1.3 fixed-anchor comparison</option><option value="reference15-history">15M full-history candidate</option><option value="reference15-candidate">V12.1.3 May parity candidate</option><option value="diagnostic-range">Diagnostic range (not SMC)</option><option value="diagnostic-close">Diagnostic close (not SMC)</option>
           </select></label>
           <button aria-pressed={overlay15} onClick={()=>setOverlay15(v=>!v)}>15M events</button>
           <button disabled={engineId==='reference15-history'||engineId==='reference15-candidate'} aria-pressed={overlay4h && engineId!=='reference15-history'&&engineId!=='reference15-candidate'} onClick={()=>setOverlay4h(v=>!v)}>4H events</button>
           <button aria-pressed={showDeveloping} onClick={()=>{setPlaying(false);setShowDeveloping(v=>!v);}}>Developing candle</button>
-          {engineId!=='off' && <span className="small muted">{engineCurrent?.error ?? (!engine ? 'Loading engine output…' : !engine.available ? engine.reason : engine.in_range ? (engine.diagnostic_only ? 'Diagnostic output only — NOT SMC' : (engine.engine_id==='reference15-primary4'?'15M + 4H Goal 1 candidate · parity pending':'15M reference candidate · parity pending · 4H not implemented')) : 'Outside selected engine run coverage')}</span>}
+          {engine?.available&&engine.initialization_profile&&<span className="small muted">{engine.initialization_profile.replaceAll("_"," ")} · {engine.primary_mode}</span>}
+          {engineId!=='off' && <span className="small muted">{engineCurrent?.error ?? (!engine ? 'Loading engine output…' : !engine.available ? engine.reason : engine.in_range ? (engine.diagnostic_only ? 'Diagnostic output only — NOT SMC' : ((engine.engine_id==='reference15-primary4'||engine.engine_id==='reference15-pine')?'15M + 4H Goal 1 candidate · parity pending':'15M reference candidate · parity pending · 4H not implemented')) : 'Outside selected engine run coverage')}</span>}
         </div>
         {partial && <div className="small partial-status">Developing {tf.toUpperCase()} · observed through {utc(partial.observed_through_ms)} · {partial.row.observed_count}/{partial.elapsed_expected_count} elapsed minutes · not engine input</div>}
         {!current && displayPage && <div className="small partial-status">Loading cutoff · displaying completed history through {utc(displayPage.as_of_ms)}</div>}

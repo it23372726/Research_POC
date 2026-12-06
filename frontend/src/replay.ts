@@ -2,7 +2,7 @@ import type {Annotation, Candle, Interval, Metadata} from './model';
 
 export type Developing = {row:Candle; observed_through_ms:number; elapsed_expected_count:number;
   prefix_complete:boolean; annotation:Annotation};
-export type EngineId = 'diagnostic-range' | 'diagnostic-close' | 'reference15-candidate' | 'reference15-history' | 'reference15-primary4';
+export type EngineId = 'diagnostic-range' | 'diagnostic-close' | 'reference15-candidate' | 'reference15-history' | 'reference15-primary4' | 'reference15-pine';
 export type StructuralEvent = {event_id:string; kind:string; timeframe:'15m'|'4h'; direction:'above'|'below';
   level_price_units:string; origin_ms:number; qualified_at_ms:number; confirmed_at_ms:number;
   trigger_open_ms:number; reason:string; source_minute_ms?:number|null; geometry?:string; provenance?:string;
@@ -12,7 +12,7 @@ export type StructuralLevel = {level_id:string; timeframe:'15m'|'4h'; role:strin
 export type Snapshot = {at_ms:number; decision_state:string; context_state:string;
   levels:StructuralLevel[]; diagnostics:string[]};
 export type EngineResult = {available:false; reason:string} | {available:true; in_range:boolean;
-  diagnostic_only:boolean; reference_parity_verified?:boolean; research_accepted?:boolean; tick_units?:number; initialization_profile?:string; primary_mode?:string; engine_id:EngineId; run_fingerprint:string; start_ms:number; end_ms:number;
+  diagnostic_only:boolean; reference_parity_verified?:boolean; research_accepted?:boolean; tick_units?:number; initialization_profile?:string; primary_mode?:string; settings?:Record<string,number>; primary_settings?:Record<string,number|boolean>; reference_source_sha256?:string; engine_id:EngineId; run_fingerprint:string; start_ms:number; end_ms:number;
   as_of_ms:number; canonical_fingerprint:string; derived_fingerprint:string; quality_fingerprint:string|null;
   snapshot:Snapshot|null; events:StructuralEvent[]};
 const widths:Record<Interval,number>={'1m':60000,'5m':300000,'15m':900000,'30m':1800000,
@@ -54,7 +54,7 @@ export function enginePath(id:EngineId,start:number,end:number,cutoff:number):st
 export function checkedEngine(value:unknown,id:EngineId,cutoff:number,meta:Metadata):EngineResult {
   const r=value as EngineResult;
   if (r?.available===false && typeof r.reason==='string') return r;
-  const combined=id==='reference15-primary4';
+  const combined=id==='reference15-primary4'||id==='reference15-pine';
   const reference=id==='reference15-candidate'||id==='reference15-history'||combined;
   const sourceValid=(v:{origin_ms:number;source_minute_ms?:number|null;geometry?:string})=>
     (safe(v.source_minute_ms)&&v.source_minute_ms>=v.origin_ms&&v.source_minute_ms<v.origin_ms+900000) ||
@@ -63,6 +63,7 @@ export function checkedEngine(value:unknown,id:EngineId,cutoff:number,meta:Metad
       (reference && (r.reference_parity_verified!==false || r.research_accepted!==false || !safe(r.tick_units) || r.tick_units===0)) ||
       ((id==='reference15-history'||combined) && !['pine_reference','research_full_candidate'].includes(r.initialization_profile??'')) ||
       (combined&&!['hybrid','choch_only'].includes(r.primary_mode??'')) ||
+      (id==='reference15-pine'&&(r.initialization_profile!=='pine_reference'||r.start_ms!==1714521600000)) ||
       r.as_of_ms!==cutoff || r.canonical_fingerprint!==meta.canonical_fingerprint ||
       r.derived_fingerprint!==meta.derived_fingerprint || r.quality_fingerprint!==meta.quality_fingerprint ||
       !safe(r.start_ms)||!safe(r.end_ms)||r.start_ms>=r.end_ms ||
@@ -92,4 +93,9 @@ export function checkedEngine(value:unknown,id:EngineId,cutoff:number,meta:Metad
       throw Error('Ineligible engine state');
   }
   return r;
+}
+
+// Original Pine 4H historical event lines start at the containing 4H block open.
+export function eventLineOrigin(e:Pick<StructuralEvent,'origin_ms'|'timeframe'|'kind'>):number {
+  return e.timeframe==='4h'&&!e.kind.startsWith('diagnostic_') ? bucketStart(e.origin_ms,'4h') : e.origin_ms;
 }
