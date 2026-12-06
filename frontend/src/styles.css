@@ -130,3 +130,21 @@ button[aria-pressed="true"]{border-color:#42799c;background:#23445d;color:#c9eaf
 .workspace.chart-focus .brand div,.workspace.chart-focus .instrument span{display:none}.workspace.chart-focus .topbar{min-height:35px;padding-block:3px}.workspace.chart-focus .legend{display:none}
 @media(max-width:1100px){.workspace .body{grid-template-columns:minmax(0,1fr) 285px}.workspace .body.without-inspector{grid-template-columns:minmax(0,1fr)}.workspace .topbar{gap:12px}.workspace .drawing-toolbar select{max-width:230px}}
 @media(max-width:650px){.workspace{height:auto;min-height:100dvh;overflow:visible}.workspace .body{display:flex;flex-direction:column}.workspace .chart-panel{min-height:460px}.workspace .inspector{max-height:370px;border-top:1px solid var(--line);border-left:0}.workspace .chart{height:360px;flex:none}.workspace .run-modal{padding:8px}.workspace .run-dialog{padding:12px}}
+
+
+/* A stable chart viewport while replay frames load. */
+.workspace .body.resizable{grid-template-columns:minmax(0,1fr) 6px clamp(240px,var(--inspector-width,320px),calc(100% - 366px))}
+.panel-resizer{background:var(--line);cursor:col-resize;touch-action:none;position:relative;z-index:2}
+.panel-resizer:after{content:"";position:absolute;left:2px;top:calc(50% - 14px);height:28px;width:2px;border-radius:2px;background:var(--subtle)}
+.panel-resizer:hover,.panel-resizer:focus-visible{background:var(--accent);outline:none}
+.workspace .resizable .inspector{border-left:0}
+.workspace .chart-heading{min-height:33px;flex-wrap:nowrap;overflow-x:auto;white-space:nowrap;scrollbar-width:none}
+.workspace .chart-heading::-webkit-scrollbar{display:none}
+.workspace .chart-symbol,.workspace .ohlc{flex-shrink:0;flex-wrap:nowrap}
+.workspace .chart-footer{flex-wrap:nowrap;min-height:25px;align-items:center}
+.workspace .chart-footer span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.workspace .chart-footer a{white-space:nowrap;flex-shrink:0}
+.replay-status{font-size:11px;color:var(--subtle);font-variant-numeric:tabular-nums}
+.workspace .replay-heading{min-height:28px}
+.workspace .replay-heading b{white-space:nowrap}
+@media(max-width:650px){.workspace .body.resizable{display:flex;flex-direction:column}.panel-resizer{display:none}.workspace .chart-footer span:nth-child(2){display:none}}

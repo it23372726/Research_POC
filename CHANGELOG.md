@@ -1,5 +1,9 @@
 # Changelog
 
+## Smooth replay workspace
+- Commit coherent validated display frames; retain safe previous cutoff while loading, incrementally update candles and volume, preserve panned viewport with explicit follow/detach, bounded history and edge loading during playback.
+- Resizable inspector and collision-aware structural label placement; backend, SMC rules and data identity untouched. Twelve helper tests passed; target browser/build pending.
+
 ## Chart-first workspace UX
 - Compact chart-first layout, light/dark appearance, grid, focus and reset, crosshair OHLC, tabbed inspector and click-to-start causal replay.
 - Frontend presentation only; backend and reference semantics unchanged. Four isolated UI helper tests passed; full target verification pending.

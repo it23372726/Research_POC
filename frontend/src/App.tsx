@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { extendWindow, startWindow, readPreferences } from './window';
+import { extendWindow, startWindow, readPreferences, windowLimit } from './window';
+import {eligibleFrame,frameReady,advanceWindow,inspectorWidth} from './replayFrame';
+import type {Frame} from './replayFrame';
 import type { CandleWindow, Direction } from './window';
 import { checkedDeveloping, checkedEngine, enginePath, eventLineOrigin } from './replay';
 import type { Developing, EngineId, EngineResult } from './replay';
@@ -7,7 +9,7 @@ import {visibleDrawings} from './referenceVisuals';
 import {ReferenceRuns} from './ReferenceRuns';
 import {readAppearance,replayStart,priceChange} from './workspaceUi';
 import type {InspectorTab} from './workspaceUi';
-import type { FormEvent } from 'react';
+import type { FormEvent, PointerEvent as ReactPointerEvent, KeyboardEvent as ReactKeyboardEvent, CSSProperties } from 'react';
 import { Chart } from './Chart';
 import { checkedPage, formatUnits, inputUtc, intervals, latest, parseUtc, queryPath, stepReplay, utc } from './model';
 import type { Annotation, Candle, Interval, Metadata, Page, Position } from './model';
@@ -88,7 +90,9 @@ function Workspace({meta}: {meta: Metadata}) {
   const [pos, setPos] = useState<Position>(latest);
   const [selected, setSelected] = useState<number | null>(null);
   const [retry, setRetry] = useState(0);
-  const [result, setResult] = useState<{key: string; page?: Page; partial?: Developing | null; latest: boolean; error?: string}>();
+  const [frame,setFrame]=useState<Frame>();
+  const committed=useRef<Frame|undefined>(undefined);
+  const [frameError,setFrameError]=useState<{key:string;message:string}>();
   const [dateError, setDateError] = useState('');
   const [prefs, setPrefs] = useState(() => {
     try { return readPreferences(localStorage.getItem('research-poc-display-v1')); }
@@ -114,8 +118,11 @@ function Workspace({meta}: {meta: Metadata}) {
   const [swings,setSwings]=useState(true);
   const [candidates,setCandidates]=useState(true);
   const [showDashboard,setShowDashboard]=useState(true);
-  const [engineResult, setEngineResult] = useState<{key:string; value?:EngineResult; error?:string}>();
-  const [expanded, setExpanded] = useState<{key: string; window: CandleWindow}>();
+  const [follow,setFollow]=useState(true);
+  const viewportAnchor=useRef<number|null>(null);
+  const [panelWidth,setPanelWidth]=useState(()=>{try{return inspectorWidth(Number(localStorage.getItem('research-poc-panel-width')??320));}catch{return 320;}});
+  const bodyRef=useRef<HTMLDivElement>(null);
+  const resize=useRef<{x:number;width:number}|null>(null);
   const [edgeError, setEdgeError] = useState('');
   const [edgeLoading, setEdgeLoading] = useState(false);
   const edgeRequest = useRef<AbortController | null>(null);
@@ -124,75 +131,86 @@ function Workspace({meta}: {meta: Metadata}) {
     catch { /* Storage disabled: preferences are session-only. */ }
   }, [prefs]);
   useEffect(()=>{try{localStorage.setItem('research-poc-appearance-v1',JSON.stringify(appearance));}catch{/* optional */}},[appearance]);
-  const path = queryPath(tf, cutoff, pos);
-  const key = path + '#' + retry + '#' + showDeveloping;
-  useEffect(() => {
-    const controller = new AbortController();
-    const isLatest = pos.cursor === null && pos.direction === 'backward';
-    Promise.all([
-      getJson(path, controller.signal).then(value => checkedPage(value, tf, cutoff, meta)),
-      showDeveloping && isLatest
-        ? getJson('/api/developing?'+new URLSearchParams({interval:tf,as_of_ms:String(cutoff)}),controller.signal)
-            .then(value=>checkedDeveloping(value,tf,cutoff,meta))
-        : Promise.resolve(null),
-    ]).then(([page, partial]) => { if (!controller.signal.aborted) setResult({key, page, partial, latest:isLatest}); })
-      .catch(error => { if (!controller.signal.aborted) setResult({key, latest:isLatest, error: String(error.message ?? error)}); });
-    return () => controller.abort();
-  }, [key, path, tf, cutoff, meta, pos, showDeveloping]);
+  useEffect(()=>{try{localStorage.setItem('research-poc-panel-width',String(panelWidth));}catch{/* optional */}},[panelWidth]);
+  const path=queryPath(tf,cutoff,pos);
+  const combined=engineId==='reference15-primary4'||engineId==='reference15-pine';
+  const scope=[tf,pos.direction,pos.cursor,showDeveloping,engineId,runRevision].join('|');
+  const key=scope+'|'+cutoff+'|'+retry;
+  const displayed=eligibleFrame(frame,scope,cutoff);
+  const ready=frameReady(displayed,key);
+  const error=frameError?.key===key?frameError.message:undefined;
+  const pending=!ready&&!error;
+  const window=displayed?.window;
+  const page=window?.page;
+  const partial=displayed?.partial??null;
+  const engine=displayed?.engine??undefined;
+  const displayedCutoff=displayed?.cutoff??cutoff;
 
-  // Never render the previous response under a new cutoff or timeframe.
-  const current = result?.key === key ? result : undefined;
-  const window = expanded?.key === key ? expanded.window : current?.page ? startWindow(current.page, pos) : undefined;
-  const page = window?.page;
-  useEffect(() => {
-    setExpanded(undefined);
+  const fetchEngine=useCallback(async (w:CandleWindow,d:Developing|null,t:number,signal:AbortSignal)=>{
+    if(engineId==='off')return null;
+    const first=w.page.rows[0],last=w.page.rows.at(-1);
+    const start=first?.open_time_ms??d?.row.open_time_ms??Math.max(0,t-1);
+    const end=Math.max(start+1,d?t:last?.available_at_ms??t);
+    const url=enginePath(engineId,start,end,t)+(combined?'&visuals=true&refresh='+runRevision:'');
+    return checkedEngine(await getJson(url,signal),engineId,t,meta);
+  },[engineId,combined,runRevision,meta]);
+  const commitFrame=useCallback((value:Frame)=>{
+    committed.current=value;setFrame(value);
+  },[]);
+  useEffect(()=>{
+    const controller=new AbortController();
+    setFrameError(undefined);
     setEdgeError('');
     setEdgeLoading(false);
-    return () => { edgeRequest.current?.abort(); edgeRequest.current = null; };
-  }, [key]);
-  const loadEdge = useCallback(async (direction: Direction) => {
-    if (!window || !page?.rows.length || edgeRequest.current || playing || edgeError ||
-        !(direction === 'backward' ? window.earlier : window.later)) return;
-    const cursor = direction === 'backward' ? page.rows[0].open_time_ms : page.rows.at(-1)!.open_time_ms;
-    const controller = new AbortController();
-    edgeRequest.current = controller;
-    setEdgeLoading(true);
-    try {
-      const next = checkedPage(await getJson(queryPath(tf, cutoff, {direction, cursor}), controller.signal), tf, cutoff, meta);
-      if (!controller.signal.aborted) setExpanded({key, window: extendWindow(window, next, direction)});
-    } catch (error) {
-      if (!controller.signal.aborted) setEdgeError(error instanceof Error ? error.message : String(error));
-    } finally {
-      if (edgeRequest.current === controller) { edgeRequest.current = null; setEdgeLoading(false); }
+    const previous=committed.current;
+    const isLatest=pos.cursor===null&&pos.direction==='backward';
+    async function fetchFrame(){
+      const [fresh,developing]=await Promise.all([
+        getJson(path,controller.signal).then(v=>checkedPage(v,tf,cutoff,meta)),
+        showDeveloping&&isLatest?getJson('/api/developing?'+new URLSearchParams({interval:tf,as_of_ms:String(cutoff)}),controller.signal)
+          .then(v=>checkedDeveloping(v,tf,cutoff,meta)):Promise.resolve(null)
+      ]);
+      const next=previous?.scope===scope&&previous.generation===retry&&previous.cutoff<cutoff
+        ?advanceWindow(previous.window,fresh,pos,windowLimit,viewportAnchor.current)
+        :startWindow(fresh,pos);
+      const d=next.later?null:developing;
+      const e=await fetchEngine(next,d,cutoff,controller.signal);
+      if(!controller.signal.aborted)commitFrame({key,scope,cutoff,generation:retry,window:next,partial:d,engine:e});
     }
-  }, [window, page, playing, edgeError, tf, cutoff, meta, key]);
-  const partial = current?.partial && !window?.later ? current.partial : null;
-  const displayPage = page ?? (!current && pos.cursor===null && result?.latest && result.page?.interval===tf &&
-      result.page.as_of_ms<=cutoff ? result.page : undefined);
-  const first = page?.rows[0];
-  const last = page?.rows.at(-1);
-  const selectedPartial = partial && selected === partial.row.open_time_ms;
-  const index = page?.rows.findIndex(r=>r.open_time_ms===selected) ?? -1;
-  const selectedIndex = index>=0 ? index : (page?.rows.length??0)-1;
-  const row = selectedPartial ? partial.row : page?.rows[selectedIndex] ?? partial?.row;
-  const hoveredRow=partial&&hovered===partial.row.open_time_ms?partial.row:displayPage?.rows.find(r=>r.open_time_ms===hovered);
+    fetchFrame().catch(e=>{if(!controller.signal.aborted)setFrameError({key,message:String(e.message??e)});});
+    return ()=>{controller.abort();edgeRequest.current?.abort();edgeRequest.current=null;};
+  },[key,path,scope,tf,cutoff,retry,meta,pos,showDeveloping,fetchEngine,commitFrame]);
+
+  const loadEdge=useCallback(async(direction:Direction)=>{
+    if(!ready||!displayed||!window||!page?.rows.length||edgeRequest.current||edgeError||
+       !(direction==='backward'?window.earlier:window.later))return;
+    const cursor=direction==='backward'?page.rows[0].open_time_ms:page.rows.at(-1)!.open_time_ms;
+    const controller=new AbortController();
+    edgeRequest.current=controller;
+    setEdgeLoading(true);
+    try{
+      const fresh=checkedPage(await getJson(queryPath(tf,cutoff,{direction,cursor}),controller.signal),tf,cutoff,meta);
+      const next=extendWindow(window,fresh,direction);
+      const d=showDeveloping&&!next.later
+        ?checkedDeveloping(await getJson('/api/developing?'+new URLSearchParams({interval:tf,as_of_ms:String(cutoff)}),controller.signal),tf,cutoff,meta):null;
+      const e=await fetchEngine(next,d,cutoff,controller.signal);
+      if(!controller.signal.aborted)commitFrame({key,scope,cutoff,generation:retry,window:next,partial:d,engine:e});
+    }catch(e){
+      if(!controller.signal.aborted)setEdgeError(e instanceof Error?e.message:String(e));
+    }finally{
+      if(edgeRequest.current===controller){edgeRequest.current=null;setEdgeLoading(false);}
+    }
+  },[ready,displayed,window,page,edgeError,tf,cutoff,retry,meta,key,scope,showDeveloping,fetchEngine,commitFrame]);
+
+  const first=page?.rows[0],last=page?.rows.at(-1);
+  const selectedPartial=partial&&selected===partial.row.open_time_ms;
+  const index=page?.rows.findIndex(r=>r.open_time_ms===selected)??-1;
+  const selectedIndex=index>=0?index:(page?.rows.length??0)-1;
+  const row=selectedPartial?partial.row:page?.rows[selectedIndex]??partial?.row;
+  const hoveredRow=partial&&hovered===partial.row.open_time_ms?partial.row:page?.rows.find(r=>r.open_time_ms===hovered);
   const headerRow=hoveredRow??row;
   const change=headerRow?priceChange(headerRow.open_price_units,headerRow.close_price_units):null;
-  const annotation = row && !row.is_closed ? partial?.annotation : page?.inspection_metadata.annotations[selectedIndex];
-  const rangeStart = first?.open_time_ms ?? partial?.row.open_time_ms ?? Math.max(0,cutoff-1);
-  const rangeEnd = Math.max(rangeStart+1, partial ? cutoff : last?.available_at_ms ?? cutoff);
-  const combined=engineId==='reference15-primary4'||engineId==='reference15-pine';
-  const overlayKey = engineId !== 'off' && page ? enginePath(engineId,rangeStart,rangeEnd,cutoff)+(combined?'&visuals=true&refresh='+runRevision:'') : '';
-  useEffect(()=>{
-    if(!overlayKey || engineId==='off') return;
-    const controller=new AbortController();
-    getJson(overlayKey,controller.signal).then(v=>checkedEngine(v,engineId,cutoff,meta))
-      .then(value=>{if(!controller.signal.aborted)setEngineResult({key:overlayKey,value});})
-      .catch(e=>{if(!controller.signal.aborted)setEngineResult({key:overlayKey,error:String(e.message??e)});});
-    return ()=>controller.abort();
-  },[overlayKey,engineId,cutoff,meta]);
-  const engineCurrent = overlayKey && engineResult?.key===overlayKey ? engineResult : undefined;
-  const engine = engineCurrent?.value;
+  const annotation=row&&!row.is_closed?partial?.annotation:page?.inspection_metadata.annotations[selectedIndex];
   const enabled = useCallback((tf:string)=>tf==='15m'?overlay15:overlay4h,[overlay15,overlay4h]);
   const displayStart=combined?(displayStartOverride??(engine?.available?engine.start_ms:0)):0;
   const visual=engine?.available?engine.reference_visuals:null;
@@ -202,14 +220,18 @@ function Workspace({meta}: {meta: Metadata}) {
   const goTo = useCallback((value: number) => {
     setCutoff(Math.max(meta.first_ms, Math.min(meta.cutoff_ms, value)));
     setDate(inputUtc(Math.max(meta.first_ms, Math.min(meta.cutoff_ms, value))));
-    setPos(latest);
-    setSelected(null);
     setDateError('');
   }, [meta]);
-  const manualGoTo = useCallback((value: number) => { setPlaying(false);setChoosingReplay(false);setHovered(null); goTo(value); }, [goTo]);
+  const manualGoTo=useCallback((value:number)=>{setPlaying(false);setChoosingReplay(false);setHovered(null);setPos(latest);setFollow(true);viewportAnchor.current=null;setSelected(null);setRetry(n=>n+1);goTo(value);},[goTo]);
+  const stepTo=useCallback((value:number)=>{setPlaying(false);setChoosingReplay(false);goTo(value);},[goTo]);
+  const onViewport=useCallback((anchor:number|null,near:boolean)=>{viewportAnchor.current=anchor;if(!near)setFollow(false);},[]);
+  function followReplay(){setFollow(true);viewportAnchor.current=null;setPos(latest);setRetry(n=>n+1);}
+  function resizeStart(e:ReactPointerEvent<HTMLDivElement>){if(e.button!==0)return;resize.current={x:e.clientX,width:panelWidth};e.currentTarget.setPointerCapture(e.pointerId);}
+  function resizeMove(e:ReactPointerEvent<HTMLDivElement>){if(resize.current)setPanelWidth(inspectorWidth(resize.current.width+resize.current.x-e.clientX,bodyRef.current?.clientWidth));}
+  function resizeKey(e:ReactKeyboardEvent<HTMLDivElement>){if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();setPanelWidth(w=>inspectorWidth(w+(e.key==='ArrowLeft'?16:-16),bodyRef.current?.clientWidth));}}
   function selectBar(ms:number){
     if(choosingReplay){
-      const start=replayStart(page?.rows??[],ms,meta.first_ms,cutoff);
+      const start=ready?replayStart(page?.rows??[],ms,meta.first_ms,displayedCutoff):null;
       if(start!==null)manualGoTo(start);
       else setDateError('Choose a completed candle in the current chart window.');
       return;
@@ -218,13 +240,13 @@ function Workspace({meta}: {meta: Metadata}) {
     setInspectorTab('candle');
   }
   useEffect(() => {
-    if (!playing||choosingReplay||showRuns) return;
-    if (current?.error || engineCurrent?.error || cutoff >= meta.cutoff_ms) { setPlaying(false); return; }
-    if (!current?.page || (engineId !== 'off' && !engineCurrent?.value)) return;
-    if (engineId !== 'off' && (!engine?.available || !engine.in_range)) { setPlaying(false); return; }
-    const timer = setTimeout(() => goTo(stepReplay(cutoff, 1, meta, stepMinutes)), 1000 / prefs.speed);
-    return () => clearTimeout(timer);
-  }, [playing, current, cutoff, meta, prefs.speed, goTo, stepMinutes, engineId, engineCurrent, engine,choosingReplay,showRuns]);
+    if(!playing||choosingReplay||showRuns)return;
+    if(error||cutoff>=meta.cutoff_ms){setPlaying(false);return;}
+    if(!ready||edgeLoading)return;
+    if(engineId!=='off'&&(!engine?.available||!engine.in_range)){setPlaying(false);return;}
+    const timer=setTimeout(()=>{if(!edgeRequest.current)goTo(stepReplay(cutoff,1,meta,stepMinutes));},1000/prefs.speed);
+    return ()=>clearTimeout(timer);
+  },[playing,ready,error,edgeLoading,cutoff,meta,prefs.speed,goTo,stepMinutes,engineId,engine,choosingReplay,showRuns]);
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
       if(event.key==='Escape'&&!showRuns){setChoosingReplay(false);setDateError('');setShowLayers(false);setFocusChart(false);return;}
@@ -233,15 +255,15 @@ function Workspace({meta}: {meta: Metadata}) {
            ['INPUT','SELECT','TEXTAREA','BUTTON','A'].includes(event.target.tagName)))) return;
       if (event.code === 'Space' && !event.repeat) {
         event.preventDefault();
-        if (cutoff < meta.cutoff_ms) setPlaying(v => !v);
+        if(playing||ready&&cutoff<meta.cutoff_ms)setPlaying(v=>!v);
       } else if (event.key === '[' || event.key === ']') {
         event.preventDefault();
-        manualGoTo(stepReplay(cutoff, event.key === '[' ? -1 : 1, meta, stepMinutes));
+        if(ready&&!edgeLoading)stepTo(stepReplay(cutoff, event.key === '[' ? -1 : 1, meta, stepMinutes));
       }
     }
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
-  }, [cutoff, meta, manualGoTo, stepMinutes,showRuns,choosingReplay]);
+  }, [cutoff,meta,stepTo,stepMinutes,showRuns,choosingReplay,ready,edgeLoading,playing]);
   function jump(event: FormEvent) {
     event.preventDefault();
     try {
@@ -251,8 +273,7 @@ function Workspace({meta}: {meta: Metadata}) {
     } catch (error) { setDateError(error instanceof Error ? error.message : 'Invalid date'); }
   }
   function move(direction: 'forward' | 'backward', cursor: number) {
-    setPlaying(false);
-    setPos({direction, cursor});
+    setPos({direction, cursor});setFollow(false);viewportAnchor.current=null;
     setSelected(null);setHovered(null);
   }
 
@@ -266,13 +287,14 @@ function Workspace({meta}: {meta: Metadata}) {
     <div className="toolbar">
       <div className="timeframes" aria-label="Display timeframe">{intervals.map(t =>
         <button key={t} className={tf === t ? 'active' : ''} aria-pressed={tf === t}
-          onClick={() => {setPlaying(false); setTf(t); setPos(latest); setSelected(null);setHovered(null);setChoosingReplay(false);}}>{t.toUpperCase()}</button>)}</div>
+          onClick={() => {setPlaying(false); setTf(t); setPos(latest);setFollow(true);viewportAnchor.current=null; setSelected(null);setHovered(null);setChoosingReplay(false);}}>{t.toUpperCase()}</button>)}</div>
       <div className="pages">
-        <button disabled={!first || !window?.earlier || edgeLoading}
+        <button disabled={!ready||!first || !window?.earlier || edgeLoading}
           onClick={() => first && move('backward', first.open_time_ms)}>‹ Earlier</button>
-        <button disabled={!last || !window?.later || last.available_at_ms >= cutoff || edgeLoading}
+        <button disabled={!ready||!last || !window?.later || last.available_at_ms >= cutoff || edgeLoading}
           onClick={() => last && move('forward', last.open_time_ms)}>Later ›</button>
-        <button onClick={() => {setPlaying(false);setChoosingReplay(false);setHovered(null);setPos(latest);setSelected(null);setRetry(n=>n+1);}}>Latest at cutoff</button>
+        <button onClick={() => {setChoosingReplay(false);setHovered(null);setSelected(null);followReplay();}}>Latest at cutoff</button>
+        <button aria-pressed={follow&&!window?.later} onClick={()=>follow&&!window?.later?setFollow(false):followReplay()} title="Follow new bars; dragging away from the right edge detaches the view">{follow&&!window?.later?'Following':'Follow replay'}</button>
         <span className="toolbar-separator"/><button title="Reset view to latest loaded candles and autoscale" onClick={()=>setViewReset(n=>n+1)}>Reset view</button>
         <button aria-pressed={appearance.grid} title="Toggle chart grid" onClick={()=>setAppearance(p=>({...p,grid:!p.grid}))}>Grid</button>
         <button aria-pressed={prefs.volume} onClick={() => setPrefs(p=>({...p,volume:!p.volume}))}>Volume</button>
@@ -283,7 +305,7 @@ function Workspace({meta}: {meta: Metadata}) {
         </select></label>
       </div>
     </div>
-    <div className={prefs.inspector&&!focusChart ? "body" : "body without-inspector"}>
+    <div ref={bodyRef} style={{"--inspector-width":panelWidth+"px"} as CSSProperties} className={prefs.inspector&&!focusChart ? "body resizable" : "body without-inspector"}>
       <section className="chart-panel">
         <div className="chart-heading"><div className="chart-symbol"><strong>{meta.symbol} perpetual · {tf.toUpperCase()}</strong> <span className="muted">BINANCE</span></div>
           {headerRow && <div className="ohlc" title={"Candle "+utc(headerRow.open_time_ms)}>{(['open','high','low','close'] as const).map(k =>
@@ -299,7 +321,7 @@ function Workspace({meta}: {meta: Metadata}) {
           <button disabled={engineId==='reference15-history'||engineId==='reference15-candidate'} aria-pressed={overlay4h && engineId!=='reference15-history'&&engineId!=='reference15-candidate'} onClick={()=>setOverlay4h(v=>!v)}>4H events</button>
           <button aria-pressed={showDeveloping} onClick={()=>{setPlaying(false);setShowDeveloping(v=>!v);}}>Developing candle</button>
           {engine?.available&&engine.initialization_profile&&<span className="small muted">{engine.initialization_profile.replaceAll("_"," ")} · {engine.primary_mode}</span>}
-          {engineId!=='off' && <span className="small muted">{engineCurrent?.error ?? (!engine ? 'Loading engine output…' : !engine.available ? engine.reason : engine.in_range ? (engine.diagnostic_only ? 'Diagnostic output only — NOT SMC' : ((engine.engine_id==='reference15-primary4'||engine.engine_id==='reference15-pine')?'15M + 4H Goal 1 candidate · parity pending':'15M reference candidate · parity pending · 4H not implemented')) : 'Outside selected engine run coverage')}</span>}
+          {engineId!=='off' && <span className="small muted">{error ?? (!engine ? 'Loading engine output…' : !engine.available ? engine.reason : engine.in_range ? (engine.diagnostic_only ? 'Diagnostic output only — NOT SMC' : ((engine.engine_id==='reference15-primary4'||engine.engine_id==='reference15-pine')?'15M + 4H Goal 1 candidate · parity pending':'15M reference candidate · parity pending · 4H not implemented')) : 'Outside selected engine run coverage')}</span>}
         </div>
         {combined&&showLayers&&<div className="drawing-toolbar layers-panel" aria-label="Reference display options">
           <button aria-pressed={weakStrong} onClick={()=>setWeakStrong(v=>!v)}>4H Weak / Strong</button>
@@ -311,27 +333,28 @@ function Workspace({meta}: {meta: Metadata}) {
           {engine?.available&&!visual&&<span className="small muted">Visual index not built; showing basic overlays.</span>}
         </div>}
         {choosingReplay&&<div className="replay-pick-banner">Choose a completed candle. Replay starts at its opening time, with that candle hidden. <button onClick={()=>{setChoosingReplay(false);setDateError('');}}>Cancel (Esc)</button></div>}
-        {partial && <div className="small partial-status">Developing {tf.toUpperCase()} · observed through {utc(partial.observed_through_ms)} · {partial.row.observed_count}/{partial.elapsed_expected_count} elapsed minutes · not engine input</div>}
-        {!current && displayPage && <div className="small partial-status">Loading cutoff · displaying completed history through {utc(displayPage.as_of_ms)}</div>}
-        {displayPage && (displayPage.rows.length || partial) ? <Chart key={tf} page={displayPage} meta={meta} onSelect={selectBar} onHover={setHovered} appearance={appearance} viewReset={viewReset} choosingReplay={choosingReplay} onEdge={loadEdge} showVolume={prefs.volume} visible={prefs.visible} canEarlier={!!window?.earlier} canLater={!!window?.later} developing={partial} events={events} levels={levels} drawings={drawings} displayStart={displayStart} followLatest={pos.cursor===null}/>
-          : <div className="empty">{current?.error ? <><p>{current.error}</p><button onClick={() => setRetry(n => n+1)}>Retry</button></>
+
+
+        {page && (page.rows.length || partial) ? <Chart key={tf} page={page} meta={meta} onSelect={selectBar} onHover={setHovered} onViewport={onViewport} appearance={appearance} viewReset={viewReset+':'+displayed?.generation} choosingReplay={choosingReplay} onEdge={loadEdge} showVolume={prefs.volume} visible={prefs.visible} canEarlier={ready&&!!window?.earlier} canLater={ready&&!!window?.later} developing={partial} events={events} levels={levels} drawings={drawings} displayStart={displayStart} followLatest={follow&&!window?.later&&pos.cursor===null}/>
+          : <div className="empty">{error ? <><p>{error}</p><button onClick={() => setRetry(n => n+1)}>Retry</button></>
             : page ? <p>No completed observed candle in this page. Return to latest or change cutoff.</p> : <p>Loading historical window…</p>}</div>}
         {edgeError && <div className="edge-notice" role="alert">{edgeError} <button onClick={()=>setEdgeError("")}>Clear error / scroll to retry</button></div>}
-        <div className="chart-footer small"><span>{page ? page.rows.length + ' loaded candles' + (edgeLoading ? ' · Loading history…' : '') : 'No active page'}</span>
+        <div className="chart-footer small"><span title={partial?'Developing candle · observed through '+utc(partial.observed_through_ms)+' · '+partial.row.observed_count+'/'+partial.elapsed_expected_count+' elapsed minutes · not engine input':undefined}>{page ? page.rows.length + ' loaded candles' + (edgeLoading ? ' · Loading history…' : '') : 'No active page'}{pending?' · Loading next frame…':''}{partial?' · Developing '+tf.toUpperCase()+' (not engine input)':''}</span>
           <span>{first && last ? utc(first.open_time_ms) + ' → ' + utc(last.open_time_ms) : ''}</span>
           <a href="https://www.tradingview.com/" target="_blank" rel="noreferrer">Charts by TradingView</a></div>
       </section>
-      {prefs.inspector && !focusChart && <Inspector row={row} annotation={annotation} meta={meta} partial={partial} engine={engine} engineError={engineCurrent?.error} showDashboard={showDashboard} tab={inspectorTab} onTab={setInspectorTab} onClose={()=>setPrefs(p=>({...p,inspector:false}))} onJump={manualGoTo}/>}
+      {prefs.inspector&&!focusChart&&<div className="panel-resizer" role="separator" aria-label="Resize research inspector" aria-orientation="vertical" aria-valuemin={240} aria-valuemax={560} aria-valuenow={panelWidth} tabIndex={0} onPointerDown={resizeStart} onPointerMove={resizeMove} onPointerUp={()=>resize.current=null} onLostPointerCapture={()=>resize.current=null} onPointerCancel={()=>resize.current=null} onKeyDown={resizeKey}/>}
+      {prefs.inspector && !focusChart && <Inspector row={row} annotation={annotation} meta={meta} partial={partial} engine={engine} engineError={error} showDashboard={showDashboard} tab={inspectorTab} onTab={setInspectorTab} onClose={()=>setPrefs(p=>({...p,inspector:false}))} onJump={manualGoTo}/>}
     </div>
     {showRuns&&<ReferenceRuns initialProfile={engineId==='reference15-pine'?'pine_reference':'research_full_candidate'} onClose={()=>setShowRuns(false)} onApplied={p=>{setPlaying(false);setEngineId(p==='pine_reference'?'reference15-pine':'reference15-primary4');setDisplayStartOverride(null);setRunRevision(n=>n+1);}}/>}
     <section className="replay">
-      <div className="replay-heading"><strong>Bar replay</strong><span className="tag">{cutoff === meta.cutoff_ms ? 'Dataset end' : 'Replay cutoff'}</span><b>{utc(cutoff)}</b></div>
+      <div className="replay-heading"><strong>Bar replay</strong><span className="tag">{displayedCutoff === meta.cutoff_ms ? 'Dataset end' : 'Replay cutoff'}</span><b>{utc(displayedCutoff)}</b><span className="replay-status" role="status">{error?'Load failed':pending?'Loading '+utc(cutoff):edgeLoading?'Loading history…':playing?'Playing':'Paused'}</span>{error&&<button title={error} onClick={()=>setRetry(n=>n+1)}>Retry frame</button>}</div>
       <div className="replay-controls">
-        <button aria-pressed={choosingReplay} disabled={!page?.rows.length} onClick={()=>{setPlaying(false);setDateError("");setChoosingReplay(v=>!v);}}>⌖ Select bar</button>
+        <button aria-pressed={choosingReplay} disabled={!ready||!page?.rows.length} onClick={()=>{setPlaying(false);setDateError("");setChoosingReplay(v=>!v);}}>⌖ Select bar</button>
         <span className="toolbar-separator"/>
-        <button disabled={cutoff <= meta.first_ms} onClick={() => manualGoTo(stepReplay(cutoff, -1, meta, stepMinutes))}>‹ Step</button>
-        <button disabled={cutoff >= meta.cutoff_ms} onClick={() => manualGoTo(stepReplay(cutoff, 1, meta, stepMinutes))}>Step ›</button>
-        <button aria-pressed={playing} disabled={cutoff >= meta.cutoff_ms||choosingReplay} onClick={()=>setPlaying(v=>!v)}>{playing ? 'Ⅱ Pause' : '▶ Play'}</button>
+        <button disabled={!ready||edgeLoading||cutoff<=meta.first_ms} onClick={()=>stepTo(stepReplay(cutoff,-1,meta,stepMinutes))}>‹ Step</button>
+        <button disabled={!ready||edgeLoading||cutoff>=meta.cutoff_ms} onClick={()=>stepTo(stepReplay(cutoff,1,meta,stepMinutes))}>Step ›</button>
+        <button aria-pressed={playing} disabled={(!playing&&(!ready||cutoff>=meta.cutoff_ms))||choosingReplay} onClick={()=>setPlaying(v=>!v)}>{playing ? 'Ⅱ Pause' : '▶ Play'}</button>
         <label className="small">Step <select value={stepMinutes} onChange={e=>{setPlaying(false);setStepMinutes(Number(e.target.value) as 1|15|240);}}>
           <option value={1}>1m</option><option value={15}>15m</option><option value={240}>4h</option>
         </select></label>
@@ -344,7 +367,7 @@ function Workspace({meta}: {meta: Metadata}) {
         <button onClick={() => manualGoTo(meta.cutoff_ms)}>Dataset end</button>
       </div>
       {dateError && <p role="alert" className="error">{dateError}</p>}
-      <details className="replay-help small muted"><summary>Replay & keyboard shortcuts</summary>Space: play/pause · [ / ]: step · Esc: cancel bar selection or focus. Replay clock is independent of chart timeframe. Developing candles use completed 1M observations only; engine decisions remain on the 15M / completed 4H schedule.</details>
+      <details className="replay-help small muted"><summary>Replay & keyboard shortcuts</summary>Space: play/pause · [ / ]: step · Esc: cancel bar selection or focus. Drag/zoom while playing; Follow replay returns to the newest bar. Replay clock is independent of chart timeframe. Developing candles use completed 1M observations only; engine decisions remain on the 15M / completed 4H schedule.</details>
     </section>
   </main>;
 }

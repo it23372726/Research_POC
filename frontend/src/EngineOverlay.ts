@@ -3,6 +3,8 @@ import type {Interval} from './model';
 import type {StructuralEvent, StructuralLevel} from './replay';
 import {bucketStart,eventLineOrigin} from './replay';
 import type {VisualDrawing} from './referenceVisuals';
+import {placeLabel} from './overlayLayout';
+import type {LabelRect} from './overlayLayout';
 
 // Engine output is presentation-only. Source/confirmation times remain exact
 // in the inspector; x coordinates project into the containing display candle.
@@ -23,11 +25,15 @@ export class EngineOverlay implements ISeriesPrimitive {
       try {
         c.beginPath();c.rect(0,0,mediaSize.width,mediaSize.height);c.clip();
         c.font='11px system-ui';c.lineWidth=1.5;
+        const occupied:LabelRect[]=[];
+        const labels:{x:number;y:number;text:string;color:string;below:boolean;box:boolean;right:boolean;priority:number}[]=[];
+        const queue=(x:number,y:number,text:string,color:string,below:boolean,box:boolean,right:boolean,priority:number)=>{if(text)labels.push({x,y,text,color,below,box,right,priority});};
+        const timeSet=new Set(this.times);
         const x=(time:number,endpoint=false)=>{
           const t=bucketStart(time,this.tf);
           if(t<this.times[0])return -1;
           if(t>this.times.at(-1)!&&endpoint)return this.chart.timeScale().logicalToCoordinate(this.times.length as Logical);
-          if(!this.times.includes(t))return null;
+          if(!timeSet.has(t))return null;
           return this.chart.timeScale().timeToCoordinate((t/1000) as UTCTimestamp);
         };
         const draw=(origin:number,end:number,price:string,label:string,color:string,dash:number[],labelAtEnd=false,below=false,eventLabel=false)=>{
@@ -36,10 +42,9 @@ export class EngineOverlay implements ISeriesPrimitive {
           c.strokeStyle=color;c.fillStyle=color;c.setLineDash(dash);
           c.beginPath();c.moveTo(a,y);c.lineTo(b,y);c.stroke();
           if(a===b){c.beginPath();c.arc(a,y,2.5,0,2*Math.PI);c.fill();}
-          c.setLineDash([]);c.textAlign=labelAtEnd?'right':'center';
-          const labelX=labelAtEnd?b:(a+b)/2,labelY=y+(below?13:-5);
-          if(label&&eventLabel){const w=c.measureText(label).width+10;c.fillStyle='rgba(70,80,95,.23)';c.fillRect(labelX-w/2,labelY-10,w,14);c.fillStyle=color;}
-          if(label)c.fillText(label,labelX,labelY);
+          c.setLineDash([]);
+          const left=Math.max(0,a),right=Math.min(mediaSize.width,b);
+          if(right>=left)queue(labelAtEnd?right:(left+right)/2,y+(below?13:-5),label,color,below,eventLabel,labelAtEnd,labelAtEnd?0:eventLabel?1:2);
         };
         for(const e of this.events){
           if(e.kind==='Bootstrap Resolve'||e.kind==='Priming Reset')continue;
@@ -64,7 +69,7 @@ export class EngineOverlay implements ISeriesPrimitive {
           }else{
             const a=x(v.origin_ms),y=this.series.priceToCoordinate(Number(v.price_units)/10**this.scale);
             if(a===null||a<0||a>mediaSize.width||y===null)continue;
-            c.fillStyle=color;c.textAlign='center';c.fillText(v.label,a,y+(v.side===1?-8:15));
+            queue(a,y+(v.side===1?-8:15),v.label,color,v.side===-1,false,false,3);
           }
         }
         c.lineWidth=1.5;
@@ -72,6 +77,15 @@ export class EngineOverlay implements ISeriesPrimitive {
           l.timeframe.toUpperCase()+(l.provenance?' ':' D ')+l.role,
           l.provenance==='weak'||l.provenance==='qualified_pullback_weak'?'#e36b76':l.provenance==='bos_strong'?'#34bfa3':l.provenance==='failed_choch_reclaim'?'#f2ad58':'#8ab9f4',
           l.provenance==='bos_strong'?[]:[5,4]);
+        c.setLineDash([]);c.textAlign='left';
+        for(const l of labels.sort((a,b)=>a.priority-b.priority)){
+          const w=Math.ceil(c.measureText(l.text).width)+10,h=15;
+          const r=placeLabel(l.right?l.x-w:l.x-w/2,l.y-11,w,h,mediaSize.width,mediaSize.height,occupied,l.below);
+          if(!r)continue;
+          occupied.push(r);
+          if(l.box){c.fillStyle='rgba(110,120,135,.17)';c.fillRect(r.x,r.y,r.w,r.h);}
+          c.fillStyle=l.color;c.fillText(l.text,r.x+5,r.y+11);
+        }
       }finally{c.restore();}
     })})}];
   }
