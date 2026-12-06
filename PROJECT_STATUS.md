@@ -7,7 +7,11 @@ Stage 0 and Stage 1A inspection foundation verified; research-grade data accepta
 - Full range 2019-09-08 20:00 UTC through 2026-10-01 00:00 UTC: 247600 states, 2376 parser events, 19647 pivots. Run 11fed6f77d6db0ba956a3ef73285431943f8e690d2c2d2d8e5072c906bd8e48e.
 - Screenshot confirms 15m SMC overlays at dataset end, 3000 loaded candles. 15m Pine parity unverified, 197 disputed minutes; no model approval.
 
+## Verified combined target
+- e81e9f7: 145 backend tests, 28 frontend tests, build (339 ms), full-history export and 672-state prefix check passed. All three first-event boundary smoke checks passed. Screenshot shows 4h overlays at dataset end.
+- Run 0e04f764717993253c60abc788743999ea180d1401311b1cdee5df104dbe103e: 247600 states, 2376 internal parser events, 19647 pivots, 65 Primary events (42 BOS, 20 CHoCH, 3 Failed CHoCH). First Primary BOS 2020-03-08 16:00 UTC, 181.83 days after initialization. This count/delay is an investigation target, not proof of error.
+
 ## Current implementation
 - Combined 15m + 4h Goal 1 candidate controller, hybrid and CHoCH-only, completed 4h checks and reference Failed CHoCH restoration separately labelled. Full-history typed state and separate 4h ledger export and causal projection; previous artifacts unchanged. See docs/PRIMARY_GOAL1.md.
-- 12 added backend and 2 added frontend tests, new real-data smoke script. Not executed in current environment. Target expected 145 backend/28 frontend. No actual 4h counts yet.
+- Added read-only primary_audit CLI and four tests to inspect the already selected run without changing engine identity or rebuilding. Checks partition integrity, state grid, event ledger consistency, prior volatility, pre-final Weak, final-wick origin, surviving eligible targets, provenance, first events and long phase/cycle episodes. New audit not yet executed on target; no Pine parity claim.
 - Next: target verify, compare Pine events/state, improve algorithm and lifecycle/provenance policies. No Goal 2, strategies or ML until separately specified and engine/dataset accepted.
