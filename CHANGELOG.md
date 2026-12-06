@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased (focused replay and engine foundation)
+- Removed manual drawing controls from active workspace; preserved legacy source/storage.
+- Added causal developing-candle endpoint and independent replay clock steps.
+- Added independent 15m/4h engine contracts, coordinator, two explicitly non-SMC diagnostic runs, as-of transport and chart overlays.
+- Ten isolated backend and five frontend model tests passed. Full target integration pending; no new dependencies or datasets.
+
 ## Unreleased (Stage 1B manual drawing tools)
 - Recorded target 13-test/build success and playback screenshot; automatic cursor loading interaction remains pending.
 - Added horizontal levels, trendlines, rectangles via candlestick series primitive, with manual annotation list and visibility/deletion controls.

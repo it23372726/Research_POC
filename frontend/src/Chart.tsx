@@ -4,15 +4,15 @@ import type { IChartApi, ISeriesApi, UTCTimestamp } from 'lightweight-charts';
 import type { Metadata, Page } from './model';
 import { preserveRange, initialRange } from './window';
 import type { Direction } from './window';
-import { DrawingOverlay } from './DrawingOverlay';
-import { priceUnits } from './drawings';
-import type { Anchor, Drawing } from './drawings';
+import { EngineOverlay } from './EngineOverlay';
+import type { Developing, StructuralEvent, StructuralLevel } from './replay';
 
 export function Chart({page, meta, onSelect, onEdge, showVolume, visible,
-                      canEarlier, canLater, drawings, draft}: {
-  page: Page; meta: Metadata; onSelect: (ms: number, anchor: Anchor | null) => void;
+                      canEarlier, canLater, developing, events, levels, followLatest}: {
+  page: Page; meta: Metadata; onSelect: (ms: number) => void;
   onEdge: (direction: Direction) => void; showVolume: boolean; visible: number;
-  canEarlier: boolean; canLater: boolean; drawings: Drawing[]; draft: Anchor | null;
+  canEarlier: boolean; canLater: boolean; developing: Developing | null;
+  events: StructuralEvent[]; levels: StructuralLevel[]; followLatest: boolean;
 }) {
   const container = useRef<HTMLDivElement>(null);
   const chartRef = useRef<IChartApi | null>(null);
@@ -21,7 +21,8 @@ export function Chart({page, meta, onSelect, onEdge, showVolume, visible,
   const times = useRef<number[]>([]);
   const edge = useRef({onEdge, canEarlier, canLater});
   const selection = useRef(onSelect);
-  const overlayRef = useRef<DrawingOverlay | null>(null);
+  const overlayRef = useRef<EngineOverlay | null>(null);
+  const previousCutoff = useRef<number | null>(null);
   const updating = useRef(false);
   const previousDensity = useRef(visible);
   useEffect(() => { edge.current = {onEdge, canEarlier, canLater}; }, [onEdge, canEarlier, canLater]);
@@ -48,15 +49,12 @@ export function Chart({page, meta, onSelect, onEdge, showVolume, visible,
     });
     volume.priceScale().applyOptions({scaleMargins: {top: 0.82, bottom: 0}});
     chartRef.current = chart; candleRef.current = candles; volumeRef.current = volume;
-    const overlay = new DrawingOverlay(chart, candles, meta.price_scale);
+    const overlay = new EngineOverlay(chart, candles, meta.price_scale);
     candles.attachPrimitive(overlay);
     overlayRef.current = overlay;
     chart.subscribeClick(event => {
       if (typeof event.time !== 'number') return;
-      const timeMs = event.time * 1000;
-      const price = event.point ? candles.coordinateToPrice(event.point.y) : null;
-      const units = price === null ? null : priceUnits(price, meta.price_scale);
-      selection.current(timeMs, units === null ? null : {timeMs, priceUnits: units});
+      selection.current(event.time * 1000);
     });
     chart.timeScale().subscribeVisibleLogicalRangeChange(range => {
       if (!range || updating.current || !times.current.length) return;
@@ -80,22 +78,30 @@ export function Chart({page, meta, onSelect, onEdge, showVolume, visible,
     if (!chart || !candles || !volume) return;
     updating.current = true;
     try {
-      const nextTimes = page.rows.map(r => r.open_time_ms);
-      const range = previousDensity.current !== visible
+      const rows = developing ? [...page.rows, developing.row] : page.rows;
+      const annotations = developing ? [...page.inspection_metadata.annotations, developing.annotation] : page.inspection_metadata.annotations;
+      const nextTimes = rows.map(r => r.open_time_ms);
+      const oldRange = chart.timeScale().getVisibleLogicalRange();
+      let range = previousDensity.current !== visible
         ? initialRange(nextTimes.length, visible)
-        : preserveRange(times.current, nextTimes, chart.timeScale().getVisibleLogicalRange(), visible);
+        : preserveRange(times.current, nextTimes, oldRange, visible);
+      if (followLatest && previousDensity.current === visible && previousCutoff.current !== null &&
+          page.as_of_ms > previousCutoff.current && oldRange && times.current.length - oldRange.to < 12) {
+        range = {to: nextTimes.length + 4, from: nextTimes.length + 4 - (oldRange.to-oldRange.from)};
+      }
+      previousCutoff.current = page.as_of_ms;
       const price = (v: string) => Number(v) / 10 ** meta.price_scale;
-      candles.setData(page.rows.map((r, i) => {
-        const a = page.inspection_metadata.annotations[i];
+      candles.setData(rows.map((r, i) => {
+        const a = annotations[i];
         const color = a.source_quality === 'source_disagreement' ? '#f2ad58'
           : a.source_quality === 'unverified_source_window' ? '#b49be6'
-          : !r.is_complete ? '#d6c16b' : !a.has_trades ? '#7f8b9d' : undefined;
+          : !r.is_closed ? '#80a8dc' : !r.is_complete ? '#d6c16b' : !a.has_trades ? '#7f8b9d' : undefined;
         return {time: (r.open_time_ms / 1000) as UTCTimestamp,
           open: price(r.open_price_units), high: price(r.high_price_units),
           low: price(r.low_price_units), close: price(r.close_price_units),
           ...(color ? {color, wickColor: color, borderColor: color} : {})};
       }));
-      volume.setData(page.rows.map(r => ({
+      volume.setData(rows.map(r => ({
         time: (r.open_time_ms / 1000) as UTCTimestamp,
         value: Number(r.base_volume_units) / 10 ** meta.base_volume_scale,
         color: BigInt(r.close_price_units) >= BigInt(r.open_price_units) ? '#34bfa366' : '#e36b7666',
@@ -104,7 +110,7 @@ export function Chart({page, meta, onSelect, onEdge, showVolume, visible,
       previousDensity.current = visible;
       chart.timeScale().setVisibleLogicalRange(range);
     } finally { updating.current = false; }
-  }, [page, meta, visible]);
+  }, [page, meta, visible, developing, followLatest]);
 
   useEffect(() => {
     volumeRef.current?.applyOptions({visible: showVolume});
@@ -112,8 +118,8 @@ export function Chart({page, meta, onSelect, onEdge, showVolume, visible,
   }, [showVolume, meta]);
 
   useEffect(() => {
-    overlayRef.current?.setData(drawings, page.rows.map(r => r.open_time_ms), draft);
-  }, [drawings, page, draft, meta]);
+    overlayRef.current?.setData(events, levels, times.current, page.interval);
+  }, [events, levels, page, developing]);
 
   return <div className="chart" ref={container} aria-label="Historical candlestick and volume chart"/>;
 }

@@ -75,6 +75,35 @@ def create_app(inspection=None):
             logger.exception("Inspection query failed")
             raise HTTPException(503, "Dataset query or integrity check failed.") from None
 
+    @app.get("/api/developing")
+    def developing(interval: Interval, as_of_ms: int = Query(ge=0, le=MAX_SAFE_JS_INT)):
+        from research_poc.market_data.replay import developing_at
+        try:
+            result = developing_at(get_inspection(), interval, as_of_ms)
+            if result["developing"] is not None:
+                result["developing"]["row"] = wire_row(result["developing"]["row"])
+            return result
+        except HTTPException:
+            raise
+        except Exception:
+            logger.exception("Developing candle query failed")
+            raise HTTPException(503, "Developing candle query failed.") from None
+
+    @app.get("/api/engine")
+    def engine(engine_id: Literal["diagnostic-range", "diagnostic-close"],
+               start_ms: int = Query(ge=0, le=MAX_SAFE_JS_INT),
+               end_ms: int = Query(ge=0, le=MAX_SAFE_JS_INT),
+               as_of_ms: int = Query(ge=0, le=MAX_SAFE_JS_INT)):
+        from research_poc.engine.artifacts import load, project
+        if start_ms >= end_ms:
+            raise HTTPException(422, "Invalid overlay range.")
+        view = get_inspection()
+        try:
+            return project(load(view), engine_id, start_ms, end_ms, min(as_of_ms, view.store.cutoff))
+        except Exception:
+            logger.exception("Engine artifact query failed")
+            raise HTTPException(503, "Local engine artifact is unavailable or invalid.") from None
+
     return app
 
 

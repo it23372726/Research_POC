@@ -24,3 +24,6 @@ For the current batched v2 data verification and persistent local inspection set
 
 ## Stage 1B workspace
 From repository root on feature/chart-workspace, run `bash scripts/verify-workspace.sh` and then `bash scripts/dev.sh`. Open http://127.0.0.1:5173. Uses the existing inspection configuration; no dataset rebuild. See [chart workspace](docs/CHART_WORKSPACE.md). Python/npm locks reviewed and committed; verification uses locked synchronization.
+
+## Current focused research workspace
+Manual drawing tools are no longer part of the active interface. For causal developing candles, replay clock controls and explicitly non-SMC diagnostic engine overlays, use `bash scripts/verify-engine-workspace.sh` then `bash scripts/dev.sh` from the repository root. See [engine foundation](docs/ENGINE_FOUNDATION.md). This supersedes earlier manual-drawing and completed-only replay descriptions. Actual V12.1.3 SMC remains a separate reference-port stage.

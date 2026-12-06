@@ -62,3 +62,4 @@ source_crosscheck.json
 zero_trade_audit.json
 stage1a_checkpoint.json
 config/dataset.local.json
+config/engine.local.json

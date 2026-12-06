@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { extendWindow, startWindow, readPreferences } from './window';
 import type { CandleWindow, Direction } from './window';
-import { makeDrawing, readDrawings, visibleDrawings, MAX_DRAWINGS } from './drawings';
-import type { Anchor, DrawingKind } from './drawings';
+import { checkedDeveloping, checkedEngine, enginePath } from './replay';
+import type { Developing, EngineId, EngineResult } from './replay';
 import type { FormEvent } from 'react';
 import { Chart } from './Chart';
 import { checkedPage, formatUnits, inputUtc, intervals, latest, parseUtc, queryPath, stepReplay, utc } from './model';
@@ -14,10 +14,10 @@ async function getJson(path: string, signal: AbortSignal): Promise<unknown> {
   return response.json();
 }
 
-function Inspector({row, annotation, meta}: {row?: Candle; annotation?: Annotation; meta: Metadata}) {
+function Inspector({row, annotation, meta, partial, engine, engineError}: {row?: Candle; annotation?: Annotation; meta: Metadata; partial: Developing | null; engine?: EngineResult; engineError?: string}) {
   const price = (v: string) => formatUnits(v, meta.price_scale);
   const fields = row ? [
-    ['Open time', utc(row.open_time_ms)], ['Available at', utc(row.available_at_ms)],
+    ['Open time', utc(row.open_time_ms)], [row.is_closed ? 'Available at' : 'Nominal close boundary', utc(row.available_at_ms)],
     ['Open', price(row.open_price_units)], ['High', price(row.high_price_units)],
     ['Low', price(row.low_price_units)], ['Close', price(row.close_price_units)],
     ['Base volume (BTC)', formatUnits(row.base_volume_units, meta.base_volume_scale)],
@@ -25,7 +25,7 @@ function Inspector({row, annotation, meta}: {row?: Candle; annotation?: Annotati
     ['Trade count', row.trade_count], ['First observed minute', utc(row.first_input_ms)],
     ['Last observed minute', utc(row.last_input_ms)], ['High-source minute', utc(row.high_source_ms)],
     ['Low-source minute', utc(row.low_source_ms)], ['Observed / expected', row.observed_count + ' / ' + row.expected_count],
-    ['Completeness', row.is_complete ? 'Complete' : 'Incomplete'],
+    ['Completeness', !row.is_closed ? 'Developing (not an engine input)' : row.is_complete ? 'Complete' : 'Incomplete'],
     ['Actual trades', annotation?.has_trades ? 'Present' : 'None'],
     ['Source quality', annotation?.source_quality.replaceAll('_', ' ') ?? 'Unknown'],
   ] : [];
@@ -34,13 +34,30 @@ function Inspector({row, annotation, meta}: {row?: Candle; annotation?: Annotati
     <p className="muted small">Click a candle to inspect its exact values and source minutes.</p>
     {row ? <dl>{fields.map(([key, value]) => <div key={key}><dt>{key}</dt><dd>{value}</dd></div>)}</dl>
       : <p className="muted">No eligible candle selected.</p>}
+    {row && !row.is_closed && partial && <p className="small">Observed through {utc(partial.observed_through_ms)} · {row.observed_count}/{partial.elapsed_expected_count} elapsed minutes · {partial.prefix_complete ? 'prefix complete' : 'prefix missing slots'}</p>}
     <div className="section-title">Dataset provenance</div>
     <p className="small">Aggregation V{meta.aggregation_version} · {meta.status.replaceAll('_', ' ')}</p>
     <p className="muted small">Canonical</p><code title={meta.canonical_fingerprint}>{meta.canonical_fingerprint}</code>
     <p className="muted small">Derived</p><code title={meta.derived_fingerprint}>{meta.derived_fingerprint}</code>
     <p className="muted small">Quality evidence</p><code>{meta.quality_fingerprint ?? 'Not available'}</code>
     <div className="section-title">Market engine</div>
-    <p className="muted small">Not loaded. Structural events, BOS, CHoCH and protected levels are not computed by this chart.</p>
+    {engineError ? <p className="error">{engineError}</p> : !engine ? <p className="muted small">No engine selected.</p> :
+      !engine.available ? <p className="muted small">{engine.reason}</p> :
+      <><p className="warning small">Diagnostic only · NOT SMC</p>
+      <p className="small">{engine.engine_id}</p><code>{engine.run_fingerprint}</code>
+      <p className="small muted">Coverage: {utc(engine.start_ms)} to {utc(engine.end_ms)}</p>
+      {!engine.in_range ? <p>Cutoff outside diagnostic run.</p> : <>
+        <p>15M: {engine.snapshot?.decision_state ?? 'uninitialized'} · 4H: {engine.snapshot?.context_state ?? 'uninitialized'}</p>
+        <p className="small muted">{engine.snapshot ? 'State at '+utc(engine.snapshot.at_ms) : 'No completed decision yet'}</p>
+        {engine.snapshot?.diagnostics.map((note,i)=><p key={i} className="small">{note}</p>)}
+        <details><summary>Active diagnostic levels ({engine.snapshot?.levels.length ?? 0})</summary>
+          {engine.snapshot?.levels.map(l=><div key={l.level_id} className="engine-detail"><b>{l.timeframe} · {l.role}</b><div>{formatUnits(l.price_units,meta.price_scale)}</div><div>Origin: {utc(l.origin_ms)}</div><div>Qualified: {utc(l.qualified_at_ms)}</div></div>)}
+        </details>
+        <details><summary>Events in window ({engine.events.length})</summary>
+          {engine.events.slice(-100).reverse().map(e=><div key={e.event_id} className="engine-detail"><b>{e.timeframe} · {e.kind}</b><div>{formatUnits(e.level_price_units,meta.price_scale)}</div><div>Origin: {utc(e.origin_ms)}</div><div>Qualified: {utc(e.qualified_at_ms)}</div><div>Confirmed: {utc(e.confirmed_at_ms)}</div><div>{e.reason}</div></div>)}
+          {engine.events.length>100 && <p className="small muted">Latest 100 listed; chart receives all eligible events.</p>}
+        </details>
+      </>}</>}
   </aside>;
 }
 
@@ -51,27 +68,19 @@ function Workspace({meta}: {meta: Metadata}) {
   const [pos, setPos] = useState<Position>(latest);
   const [selected, setSelected] = useState<number | null>(null);
   const [retry, setRetry] = useState(0);
-  const [result, setResult] = useState<{key: string; page?: Page; error?: string}>();
+  const [result, setResult] = useState<{key: string; page?: Page; partial?: Developing | null; latest: boolean; error?: string}>();
   const [dateError, setDateError] = useState('');
   const [prefs, setPrefs] = useState(() => {
     try { return readPreferences(localStorage.getItem('research-poc-display-v1')); }
     catch { return readPreferences(null); }
   });
   const [playing, setPlaying] = useState(false);
-  const drawingStorageKey = 'research-poc-manual-v1:' + meta.derived_fingerprint;
-  const [drawingInitial] = useState(() => {
-    try { return {rows: readDrawings(localStorage.getItem(drawingStorageKey)), error: ''}; }
-    catch { return {rows: [], error: 'Stored drawings could not be read. Existing storage has been left unchanged.'}; }
-  });
-  const [drawings, setDrawings] = useState(drawingInitial.rows);
-  const [drawingTool, setDrawingTool] = useState<DrawingKind | 'select'>('select');
-  const [draft, setDraft] = useState<Anchor | null>(null);
-  const [drawingError, setDrawingError] = useState(drawingInitial.error);
-  useEffect(() => {
-    if (drawingInitial.error) return;
-    try { localStorage.setItem(drawingStorageKey, JSON.stringify(drawings)); }
-    catch { setDrawingError('Could not save drawings. Current changes are session-only.'); }
-  }, [drawings, drawingStorageKey, drawingInitial.error]);
+  const [stepMinutes, setStepMinutes] = useState<1 | 15 | 240>(15);
+  const [showDeveloping, setShowDeveloping] = useState(true);
+  const [engineId, setEngineId] = useState<EngineId | 'off'>('off');
+  const [overlay15, setOverlay15] = useState(true);
+  const [overlay4h, setOverlay4h] = useState(true);
+  const [engineResult, setEngineResult] = useState<{key:string; value?:EngineResult; error?:string}>();
   const [expanded, setExpanded] = useState<{key: string; window: CandleWindow}>();
   const [edgeError, setEdgeError] = useState('');
   const [edgeLoading, setEdgeLoading] = useState(false);
@@ -81,16 +90,20 @@ function Workspace({meta}: {meta: Metadata}) {
     catch { /* Storage disabled: preferences are session-only. */ }
   }, [prefs]);
   const path = queryPath(tf, cutoff, pos);
-  const key = path + '#' + retry;
-  useEffect(() => { setDraft(null); setDrawingTool('select'); }, [key]);
-  useEffect(() => { if (playing) { setDraft(null); setDrawingTool('select'); } }, [playing]);
+  const key = path + '#' + retry + '#' + showDeveloping;
   useEffect(() => {
     const controller = new AbortController();
-    getJson(path, controller.signal).then(value => checkedPage(value, tf, cutoff, meta))
-      .then(page => { if (!controller.signal.aborted) setResult({key, page}); })
-      .catch(error => { if (!controller.signal.aborted) setResult({key, error: String(error.message ?? error)}); });
+    const isLatest = pos.cursor === null && pos.direction === 'backward';
+    Promise.all([
+      getJson(path, controller.signal).then(value => checkedPage(value, tf, cutoff, meta)),
+      showDeveloping && isLatest
+        ? getJson('/api/developing?'+new URLSearchParams({interval:tf,as_of_ms:String(cutoff)}),controller.signal)
+            .then(value=>checkedDeveloping(value,tf,cutoff,meta))
+        : Promise.resolve(null),
+    ]).then(([page, partial]) => { if (!controller.signal.aborted) setResult({key, page, partial, latest:isLatest}); })
+      .catch(error => { if (!controller.signal.aborted) setResult({key, latest:isLatest, error: String(error.message ?? error)}); });
     return () => controller.abort();
-  }, [key, path, tf, cutoff, meta]);
+  }, [key, path, tf, cutoff, meta, pos, showDeveloping]);
 
   // Never render the previous response under a new cutoff or timeframe.
   const current = result?.key === key ? result : undefined;
@@ -118,39 +131,32 @@ function Workspace({meta}: {meta: Metadata}) {
       if (edgeRequest.current === controller) { edgeRequest.current = null; setEdgeLoading(false); }
     }
   }, [window, page, playing, edgeError, tf, cutoff, meta, key]);
-  const index = page ? page.rows.findIndex(r => r.open_time_ms === selected) : -1;
-  const selectedIndex = index >= 0 ? index : (page?.rows.length ?? 0) - 1;
-  const row = page?.rows[selectedIndex];
-  const annotation = page?.inspection_metadata.annotations[selectedIndex];
-  const shownDrawings = visibleDrawings(drawings, tf, cutoff);
-  const listedDrawings = drawings.filter(d => d.interval === tf && d.createdAt <= cutoff);
-  function selectTool(tool: DrawingKind | 'select') {
-    setPlaying(false);
-    setDraft(null);
-    setDrawingTool(tool);
-    if (!drawingInitial.error) setDrawingError('');
-  }
-  function onChartSelect(ms: number, anchor: Anchor | null) {
-    const candle = page?.rows.find(r => r.open_time_ms === ms);
-    if (!candle || candle.available_at_ms > cutoff) return;
-    setSelected(ms);
-    if (playing || drawingTool === 'select' || drawingInitial.error || !anchor) return;
-    if (drawings.length >= MAX_DRAWINGS) { setDrawingError('Drawing limit reached. Remove an existing drawing first.'); return; }
-    if (drawingTool !== 'horizontal' && !draft) {
-      setDraft(anchor);
-      return;
-    }
-    try {
-      const anchors = drawingTool === 'horizontal' ? [anchor] : [draft!, anchor];
-      const drawing = makeDrawing(crypto.randomUUID(), drawingTool, tf, cutoff, anchors);
-      setDrawings(old => [...old, drawing]);
-      setDraft(null);
-      setDrawingTool('select');
-      setDrawingError('');
-    } catch (error) { setDrawingError(error instanceof Error ? error.message : 'Invalid drawing'); }
-  }
+  const partial = current?.partial && !window?.later ? current.partial : null;
+  const displayPage = page ?? (!current && pos.cursor===null && result?.latest && result.page?.interval===tf &&
+      result.page.as_of_ms<=cutoff ? result.page : undefined);
   const first = page?.rows[0];
   const last = page?.rows.at(-1);
+  const selectedPartial = partial && selected === partial.row.open_time_ms;
+  const index = page?.rows.findIndex(r=>r.open_time_ms===selected) ?? -1;
+  const selectedIndex = index>=0 ? index : (page?.rows.length??0)-1;
+  const row = selectedPartial ? partial.row : page?.rows[selectedIndex] ?? partial?.row;
+  const annotation = row && !row.is_closed ? partial?.annotation : page?.inspection_metadata.annotations[selectedIndex];
+  const rangeStart = first?.open_time_ms ?? partial?.row.open_time_ms ?? Math.max(0,cutoff-1);
+  const rangeEnd = Math.max(rangeStart+1, partial ? cutoff : last?.available_at_ms ?? cutoff);
+  const overlayKey = engineId !== 'off' && page ? enginePath(engineId,rangeStart,rangeEnd,cutoff) : '';
+  useEffect(()=>{
+    if(!overlayKey || engineId==='off') return;
+    const controller=new AbortController();
+    getJson(overlayKey,controller.signal).then(v=>checkedEngine(v,engineId,cutoff,meta))
+      .then(value=>{if(!controller.signal.aborted)setEngineResult({key:overlayKey,value});})
+      .catch(e=>{if(!controller.signal.aborted)setEngineResult({key:overlayKey,error:String(e.message??e)});});
+    return ()=>controller.abort();
+  },[overlayKey,engineId,cutoff,meta]);
+  const engineCurrent = overlayKey && engineResult?.key===overlayKey ? engineResult : undefined;
+  const engine = engineCurrent?.value;
+  const enabled = (tf:string)=>tf==='15m'?overlay15:overlay4h;
+  const events = engine?.available && engine.in_range ? engine.events.filter(e=>enabled(e.timeframe)) : [];
+  const levels = engine?.available && engine.in_range ? (engine.snapshot?.levels??[]).filter(l=>enabled(l.timeframe)) : [];
   const goTo = useCallback((value: number) => {
     setCutoff(Math.max(meta.first_ms, Math.min(meta.cutoff_ms, value)));
     setDate(inputUtc(Math.max(meta.first_ms, Math.min(meta.cutoff_ms, value))));
@@ -161,11 +167,12 @@ function Workspace({meta}: {meta: Metadata}) {
   const manualGoTo = useCallback((value: number) => { setPlaying(false); goTo(value); }, [goTo]);
   useEffect(() => {
     if (!playing) return;
-    if (current?.error || cutoff >= meta.cutoff_ms) { setPlaying(false); return; }
-    if (!current?.page) return;
-    const timer = setTimeout(() => goTo(stepReplay(cutoff, 1, meta)), 1000 / prefs.speed);
+    if (current?.error || engineCurrent?.error || cutoff >= meta.cutoff_ms) { setPlaying(false); return; }
+    if (!current?.page || (engineId !== 'off' && !engineCurrent?.value)) return;
+    if (engineId !== 'off' && (!engine?.available || !engine.in_range)) { setPlaying(false); return; }
+    const timer = setTimeout(() => goTo(stepReplay(cutoff, 1, meta, stepMinutes)), 1000 / prefs.speed);
     return () => clearTimeout(timer);
-  }, [playing, current, cutoff, meta, prefs.speed, goTo]);
+  }, [playing, current, cutoff, meta, prefs.speed, goTo, stepMinutes, engineId, engineCurrent, engine]);
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
       if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey ||
@@ -176,12 +183,12 @@ function Workspace({meta}: {meta: Metadata}) {
         if (cutoff < meta.cutoff_ms) setPlaying(v => !v);
       } else if (event.key === '[' || event.key === ']') {
         event.preventDefault();
-        manualGoTo(stepReplay(cutoff, event.key === '[' ? -1 : 1, meta));
+        manualGoTo(stepReplay(cutoff, event.key === '[' ? -1 : 1, meta, stepMinutes));
       }
     }
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
-  }, [cutoff, meta, manualGoTo]);
+  }, [cutoff, meta, manualGoTo, stepMinutes]);
   function jump(event: FormEvent) {
     event.preventDefault();
     try {
@@ -226,30 +233,18 @@ function Workspace({meta}: {meta: Metadata}) {
           {row && <div className="ohlc">{(['open','high','low','close'] as const).map(k =>
             <span key={k}>{k[0].toUpperCase()} <b>{formatUnits(row[k === 'open' ? 'open_price_units' : k === 'high' ? 'high_price_units' : k === 'low' ? 'low_price_units' : 'close_price_units'], meta.price_scale)}</b></span>)}</div>}</div>
         <div className="legend small"><span><i className="dot amber-dot"/> Source disagreement</span><span><i className="dot purple-dot"/> Unverified window</span><span><i className="dot yellow-dot"/> Incomplete</span><span><i className="dot gray-dot"/> No trades</span></div>
-        <div className="drawing-toolbar" aria-label="Manual drawing tools">
-          <span className="muted small">Manual tools</span>
-          <button aria-pressed={drawingTool === 'select'} onClick={()=>selectTool('select')}>Cursor</button>
-          <button disabled={!page?.rows.length || !!drawingInitial.error} aria-pressed={drawingTool === 'horizontal'} onClick={()=>selectTool('horizontal')}>Horizontal level</button>
-          <button disabled={!page?.rows.length || !!drawingInitial.error} aria-pressed={drawingTool === 'trend'} onClick={()=>selectTool('trend')}>Trendline</button>
-          <button disabled={!page?.rows.length || !!drawingInitial.error} aria-pressed={drawingTool === 'rectangle'} onClick={()=>selectTool('rectangle')}>Rectangle</button>
-          {drawingTool !== 'select' && <button onClick={()=>selectTool('select')}>Cancel</button>}
-          <span className="muted small">{drawingTool === 'select' ? 'Click a candle to inspect'
-            : drawingTool === 'horizontal' ? 'Click a price on an observed candle'
-            : draft ? 'Click a different observed candle for the second anchor' : 'Click the first anchor'}</span>
+        <div className="drawing-toolbar" aria-label="Engine overlays">
+          <label>Engine <select value={engineId} onChange={e=>{setPlaying(false);setEngineId(e.target.value as EngineId | 'off');}}>
+            <option value="off">Off</option><option value="diagnostic-range">Diagnostic range (not SMC)</option><option value="diagnostic-close">Diagnostic close (not SMC)</option>
+          </select></label>
+          <button aria-pressed={overlay15} onClick={()=>setOverlay15(v=>!v)}>15M events</button>
+          <button aria-pressed={overlay4h} onClick={()=>setOverlay4h(v=>!v)}>4H events</button>
+          <button aria-pressed={showDeveloping} onClick={()=>{setPlaying(false);setShowDeveloping(v=>!v);}}>Developing candle</button>
+          {engineId!=='off' && <span className="small muted">{engineCurrent?.error ?? (!engine ? 'Loading diagnostic output…' : !engine.available ? engine.reason : engine.in_range ? 'Diagnostic output only — NOT SMC' : 'Outside diagnostic run coverage')}</span>}
         </div>
-        <details className="drawing-list">
-          <summary>Manual annotations ({listedDrawings.length}) · {tf.toUpperCase()} · browser-local</summary>
-          <p className="small muted">Drawings are not engine signals. They appear only at or after their creation cutoff. Two-point shapes require both anchor candles in the loaded window.</p>
-          {listedDrawings.length === 0 && <p className="small muted">No drawings for this timeframe and cutoff.</p>}
-          {listedDrawings.map(d => <div className="drawing-item" key={d.id}>
-            <div><strong>{d.label}</strong> <span className="small muted">{d.anchors.map(a => formatUnits(a.priceUnits, meta.price_scale)).join(' → ')}</span>
-              <div className="small muted">Created at cutoff {utc(d.createdAt)}</div></div>
-            <button disabled={!!drawingInitial.error} onClick={()=>setDrawings(old=>old.map(x=>x.id===d.id?{...x,hidden:!x.hidden}:x))}>{d.hidden ? 'Show' : 'Hide'}</button>
-            <button disabled={!!drawingInitial.error} onClick={()=>setDrawings(old=>old.filter(x=>x.id!==d.id))}>Delete</button>
-          </div>)}
-        </details>
-        {drawingError && <div className="edge-notice" role="alert">{drawingError}</div>}
-        {page && page.rows.length ? <Chart key={key} page={page} meta={meta} onSelect={onChartSelect} onEdge={loadEdge} showVolume={prefs.volume} visible={prefs.visible} canEarlier={!!window?.earlier} canLater={!!window?.later} drawings={shownDrawings} draft={draft}/>
+        {partial && <div className="small partial-status">Developing {tf.toUpperCase()} · observed through {utc(partial.observed_through_ms)} · {partial.row.observed_count}/{partial.elapsed_expected_count} elapsed minutes · not engine input</div>}
+        {!current && displayPage && <div className="small partial-status">Loading cutoff · displaying completed history through {utc(displayPage.as_of_ms)}</div>}
+        {displayPage && (displayPage.rows.length || partial) ? <Chart key={tf} page={displayPage} meta={meta} onSelect={setSelected} onEdge={loadEdge} showVolume={prefs.volume} visible={prefs.visible} canEarlier={!!window?.earlier} canLater={!!window?.later} developing={partial} events={events} levels={levels} followLatest={pos.cursor===null}/>
           : <div className="empty">{current?.error ? <><p>{current.error}</p><button onClick={() => setRetry(n => n+1)}>Retry</button></>
             : page ? <p>No completed observed candle in this page. Return to latest or change cutoff.</p> : <p>Loading historical window…</p>}</div>}
         {edgeError && <div className="edge-notice" role="alert">{edgeError} <button onClick={()=>setEdgeError("")}>Clear error / scroll to retry</button></div>}
@@ -257,14 +252,17 @@ function Workspace({meta}: {meta: Metadata}) {
           <span>{first && last ? utc(first.open_time_ms) + ' → ' + utc(last.open_time_ms) : ''}</span>
           <a href="https://www.tradingview.com/" target="_blank" rel="noreferrer">Charts by TradingView</a></div>
       </section>
-      {prefs.inspector && <Inspector row={row} annotation={annotation} meta={meta}/>}
+      {prefs.inspector && <Inspector row={row} annotation={annotation} meta={meta} partial={partial} engine={engine} engineError={engineCurrent?.error}/>}
     </div>
     <section className="replay">
       <div className="replay-heading"><strong>Historical replay</strong><span className="tag">{cutoff === meta.cutoff_ms ? 'Dataset end' : 'Replay cutoff'}</span><b>{utc(cutoff)}</b></div>
       <div className="replay-controls">
-        <button disabled={cutoff <= meta.first_ms} onClick={() => manualGoTo(stepReplay(cutoff, -1, meta))}>‹ 15m</button>
-        <button disabled={cutoff >= meta.cutoff_ms} onClick={() => manualGoTo(stepReplay(cutoff, 1, meta))}>15m ›</button>
+        <button disabled={cutoff <= meta.first_ms} onClick={() => manualGoTo(stepReplay(cutoff, -1, meta, stepMinutes))}>‹ Step</button>
+        <button disabled={cutoff >= meta.cutoff_ms} onClick={() => manualGoTo(stepReplay(cutoff, 1, meta, stepMinutes))}>Step ›</button>
         <button aria-pressed={playing} disabled={cutoff >= meta.cutoff_ms} onClick={()=>setPlaying(v=>!v)}>{playing ? 'Pause' : 'Play'}</button>
+        <label className="small">Step <select value={stepMinutes} onChange={e=>{setPlaying(false);setStepMinutes(Number(e.target.value) as 1|15|240);}}>
+          <option value={1}>1m</option><option value={15}>15m</option><option value={240}>4h</option>
+        </select></label>
         <label className="small">Speed <select value={prefs.speed} onChange={e=>setPrefs(p=>({...p,speed:Number(e.target.value)}))}>
           <option value={1}>1×</option><option value={2}>2×</option><option value={4}>4×</option>
         </select></label>
@@ -273,7 +271,7 @@ function Workspace({meta}: {meta: Metadata}) {
         <button onClick={() => manualGoTo(meta.cutoff_ms)}>Dataset end</button>
       </div>
       {dateError && <p role="alert" className="error">{dateError}</p>}
-      <p className="small muted">Replay advances on the 15-minute decision grid. Space: play/pause; [ / ]: step. Each step waits for a valid response. Developing candles remain hidden.</p>
+      <p className="small muted">Replay clock is independent of display timeframe. Space: play/pause; [ / ]: step. Developing candles use completed 1M observations only; engine decisions remain on the 15M / completed 4H schedule.</p>
     </section>
   </main>;
 }

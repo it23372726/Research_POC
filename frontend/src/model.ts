@@ -42,8 +42,8 @@ export function parseUtc(text: string): number {
   if (!Number.isSafeInteger(ms) || inputUtc(ms) !== text) throw Error('Invalid UTC date.');
   return ms;
 }
-export function stepReplay(cutoff: number, direction: -1 | 1, meta: Metadata): number {
-  const width = 15 * 60000;
+export function stepReplay(cutoff: number, direction: -1 | 1, meta: Metadata, minutes: 1 | 15 | 240 = 15): number {
+  const width = minutes * 60000;
   const next = direction === 1 ? (Math.floor(cutoff / width) + 1) * width : (Math.ceil(cutoff / width) - 1) * width;
   return Math.max(meta.first_ms, Math.min(meta.cutoff_ms, next));
 }
