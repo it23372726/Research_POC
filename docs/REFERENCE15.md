@@ -1,5 +1,7 @@
 # V12.1.3 internal reference-port candidate
 
+> **Status update (2026-12-07):** The 15M-only full-history candidate has since been generated and verified internally; the combined Goal 1 candidate is also operational. Direct Pine parity remains unverified. See ANALYSED_DATASET.md and PRIMARY_GOAL1.md. [Current status](../PROJECT_STATUS.md) · [Master tracker](../RESEARCH_TRACKER.md). Original checkpoint details below are preserved, including historical pending/expected statements.
+
 This is the first actual SMC reference-port slice, not the verified full V12.1.3 engine. Source inspected: original private SMC_Research_Engine_v12_1_3.pine, 2700 lines, SHA-256 d08854131eaa14ba186f309480414178f487975e4dd856c86f15ec6a7c06f817. Original Pine not added to public Git. Separate technical specification was not located. Candidate code derived from the inspected source; Pine execution/parity not performed.
 
 ## Source mapping

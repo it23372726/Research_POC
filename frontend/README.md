@@ -1,26 +1,29 @@
-# Stage 1B: market workspace (first vertical slice)
+# Research chart workspace
 
-React / TypeScript / Vite / Lightweight Charts v5, backed by the local read-only FastAPI inspection service. No market-engine logic in the browser.
+Current user-checked UI baseline: bbffd49 (2026-12-07). React/TypeScript/Vite/Lightweight Charts; local FastAPI backend. No authoritative SMC calculation in browser. [Master tracker](../RESEARCH_TRACKER.md) and [status](../PROJECT_STATUS.md) supersede historical implementation notes.
 
-From repository root, after pulling the chart-workspace branch:
+## Run and verify
 
+From repository root on engine/v12-reference, with existing selected dataset and combined artifacts:
 ```sh
-bash scripts/verify-workspace.sh
+(cd backend && uv sync --locked --python 3.12.16)
+(cd frontend && npm ci && npm test && npm run build)
 bash scripts/dev.sh
 ```
+Open http://127.0.0.1:5173; Ctrl-C stops. Latest expected 51 frontend tests; user reports latest UI works, exact full transcript not captured. No regeneration needed for UI changes. For fresh setup see [root README](../README.md).
 
-Open http://127.0.0.1:5173. Requires existing geometry-verified config/dataset.local.json from the Stage 1A checkpoint. The reviewed backend and frontend locks are committed. The verify script uses locked synchronization and npm ci. The dev script binds services to loopback only; no remote access/authentication. Stop with Ctrl-C.
+## Navigation
 
-The first slice supports nine timeframes, 1500-candle pages, chart pan/zoom within a page, earlier/later page navigation, candlesticks and volume, exact-value inspection, provenance/quality flags, UTC jump and 15m cutoff steps independent of display timeframe. The frontend aborts stale requests and hides previous pages when a new cutoff is selected. Stored developing candles are excluded. Chart rendering converts exact scaled strings to numbers only for plotting; the inspector displays exact quantities.
+Top toolbar: favorite and grouped full timeframe dropdown, engine selector, engine settings/run manager, Replay toggle, structure visibility, chart settings, inspector and focus. Chart navigation strip: earlier/later, reset, Follow replay and Latest at cutoff. Pan/zoom and bounded history loading retain up to 4500 closed rows. Exact crosshair OHLC and selected candle details; chart price numbers are for display only.
 
-See [workspace specification](../docs/CHART_WORKSPACE.md). Target screenshot confirms initial real-data browser rendering. Full test output and interaction checklist remain pending. Chart technology: TradingView Lightweight Charts, Apache-2.0; attribution link and logo retained.
+## Replay and inspection
 
-Navigation refinement: pan near the loaded edge to fetch the adjacent page while retaining at most 4500 candles. Earlier/Later buttons still jump pages. Volume/Inspector and density controls are persisted in local browser storage. Play/pause runs on the 15m decision grid, with 1x/2x/4x speed and bracket/space shortcuts. No partial candle reconstruction. Target browser interaction pending for this increment.
+Select a completed bar as first hidden bar, jump by UTC or shortcuts, use 1M/15M/4H steps and 1x/2x/4x playback. Space play/pause, brackets step, Escape cancels selection/focus. Closing dock pauses, retains cutoff. Drag/zoom during playback detaches from follow; return with Follow replay. Coherent frames, incremental series update, stale request cancellation and strict cutoff validators. Developing higher-TF prefix is reconstructed from completed minutes, not structural input. No future candles/state on rewind. Inspector tabs Structure/Candle/Events/Data, resizable and hideable. Event jump uses confirmation time.
 
-Manual drawing tools: horizontal price level (one click), trendline or rectangle (two different candle clicks), Cancel, annotation list with hide/show/delete. Browser-local dataset/timeframe scoped storage, creation-cutoff filter in replay. Drawings do not alter data; two-anchor shapes require both candles loaded. No dependency changes. See CHART_WORKSPACE.md for the target verification checklist.
+## Settings
 
-## Current focused research workspace
-Manual drawing tools are no longer part of the active interface. For causal developing candles, replay clock controls and explicitly non-SMC diagnostic engine overlays, use `bash scripts/verify-engine-workspace.sh` then `bash scripts/dev.sh` from the repository root. See [engine foundation](../docs/ENGINE_FOUNDATION.md). This supersedes earlier manual-drawing and completed-only replay descriptions. Actual V12.1.3 SMC remains a separate reference-port stage.
+Chart settings Canvas and SMC visibility apply immediately without engine rebuild. Original engine numeric inputs/modes and separate full-history/fixed-anchor profiles in Engine settings / runs. Select a compatible saved run or explicitly build; prior immutable artifacts preserved. Display start is a visual filter only. Retrospective data-quality flags and parity warning remain visible. Diagnostic outputs explicitly not SMC. No manual drawing tools, trading or account functions. Chart attribution retained.
 
-## Reference candidate development
-The first 15M V12.1.3 candidate is on engine/v12-reference. Run `bash scripts/verify-reference-workspace.sh` then `bash scripts/dev.sh` from root. See [reference candidate](../docs/REFERENCE15.md). Candidate only: 4H structure and TradingView parity remain pending.
+## Known boundaries
+
+Core UI accepted for current scope; later optional polish/browser automation only. Exact Pine rendering at coarse intervals and dense label placement may differ; forensic inspector is authoritative for candidate prices/times. Working chart not reference equivalence or training acceptance. See [layout](../docs/WORKSPACE_LAYOUT.md), [replay](../docs/REPLAY_UX.md), [chart UX](../docs/CHART_UX.md), [visuals](../docs/REFERENCE_VISUAL_WORKSPACE.md).

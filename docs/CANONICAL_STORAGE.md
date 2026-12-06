@@ -1,5 +1,7 @@
 # Stage 1A.4 canonical storage
 
+> **Status update (2026-12-07):** The complete 85-partition canonical dataset was built and verified reused on target; its identity is recorded in PROJECT_STATUS.md. The current inspection configuration selects V2 derived data separately. No source repairs or changes to canonical bytes. [Current status](../PROJECT_STATUS.md) · [Master tracker](../RESEARCH_TRACKER.md). Original checkpoint details below are preserved, including historical pending/expected statements.
+
 The builder uses the source audit callback to consume already verified candles in order, accumulating at most one UTC calendar month of canonical records. Output is local, outside Git:
 
 processed/canonical/1m/<dataset_fingerprint>/YYYY-MM.parquet

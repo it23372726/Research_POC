@@ -1,5 +1,7 @@
 # Consolidated Stage 1A checkpoint
 
+> **Status update (2026-12-07):** The Target result section below is authoritative for the executed data checkpoint. Geometry and reproducibility passed, but source review remains pending; later UI/engine verification does not waive this gate. [Current status](../PROJECT_STATUS.md) · [Master tracker](../RESEARCH_TRACKER.md). Original checkpoint details below are preserved, including historical pending/expected statements.
+
 ## Versioned geometry
 
 Version 1 is the original all-observed-minute OHLC. Version 2 (default) uses only minutes with trade_count > 0 for OHLC and wick provenance if a bucket has any trades. Otherwise it uses observed geometry; that fallback is a carried price, not evidence of a trade. Earliest eligible minute wins equal wick ties. All observed minute slots, including zero-trade ones, count toward completeness; all activity sums remain exact and unchanged. Source rows and nominal interval boundaries remain immutable. No fabricated empty intervals. The stored derived column schema is unchanged. The aggregation version is part of the logical identity. Reproduce old v1 with the derived CLI flag --aggregation-version 1. The history reader validates and reports the selected version.

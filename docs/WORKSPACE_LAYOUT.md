@@ -1,5 +1,7 @@
 # TradingView-inspired workspace chrome
 
+> **Status update (2026-12-07):** User confirmed latest layout works and provided screenshot on 2026-12-07. Core POC UI scope considered complete; full latest raw test transcript not separately inspected. No new algorithm validation implied. [Current status](../PROJECT_STATUS.md) · [Master tracker](../RESEARCH_TRACKER.md). Original checkpoint details below are preserved, including historical pending/expected statements.
+
 User confirmed smooth replay checkpoint 0a68ad2 worked on target. This increment reorganizes controls outside the chart without changing data, engine, rendering geometry, or frame/replay implementation.
 
 Design references (official TradingView help, accessed 2026-12-07):

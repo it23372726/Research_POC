@@ -1,5 +1,7 @@
 # Chart-first UI/UX increment
 
+> **Status update (2026-12-07):** The user reported successful operation of this UI increment. Later replay and workspace layout changes supersede the initial toolbar organization; see REPLAY_UX.md and WORKSPACE_LAYOUT.md. [Current status](../PROJECT_STATUS.md) · [Master tracker](../RESEARCH_TRACKER.md). Original checkpoint details below are preserved, including historical pending/expected statements.
+
 ## Baseline verified on target
 6b5ccc2 passed 167 backend and 32 frontend tests, production compilation/build, both existing visual indices, causal visual projections, run inventory, mutation guard and saved selection. Full-history combined run remains 0e04f764717993253c60abc788743999ea180d1401311b1cdee5df104dbe103e (151 lines, 87 pivot labels). Fixed-anchor run remains 83a02e1b5862d654b0d12bab1ed498856c51bd35134d437d81ec3082a6307a18 (68 lines, 35 pivot labels). Both are reference candidates, not parity-certified. User requests TradingView-like look and operation, with no changes to structural or data logic.
 

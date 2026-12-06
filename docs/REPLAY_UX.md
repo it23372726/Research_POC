@@ -1,5 +1,7 @@
 # Smooth historical replay and chart navigation
 
+> **Status update (2026-12-07):** User confirmed smooth replay worked on the target after 0a68ad2. The subsequent layout change reorganized controls without changing replay frame/viewport implementation. Raw latest full test transcript not captured. [Current status](../PROJECT_STATUS.md) · [Master tracker](../RESEARCH_TRACKER.md). Original checkpoint details below are preserved, including historical pending/expected statements.
+
 User reported previous chart-first checkpoint running correctly and replay flickering/recentering on each step. Root cause: the old request lifecycle cleared overlays/developing data between responses, discarded expanded windows per cutoff, prohibited edge loading while playing, and replaced full chart series each time.
 
 ## Changes (frontend only)

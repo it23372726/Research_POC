@@ -1,5 +1,7 @@
 # Stage 1C first vertical slice: causal engine workspace
 
+> **Status update (2026-12-07):** The diagnostic infrastructure has since been extended with operational 15M and combined 4H Goal 1 candidates and full-history Parquet exports. Diagnostics remain explicitly non-SMC. The general registry/checkpointing contract is not finalized; see PRIMARY_GOAL1.md. [Current status](../PROJECT_STATUS.md) · [Master tracker](../RESEARCH_TRACKER.md). Original checkpoint details below are preserved, including historical pending/expected statements.
+
 ## Scope correction
 The objective is a research/debugging environment, not a TradingView clone. The active workspace no longer exposes manual drawing tools; old source/tests and browser-local records remain untouched. No new manual drawing development. All active structural overlay geometry comes from selected engine artifacts. No real SMC, strategy, ML, or research-grade data approval in this slice.
 

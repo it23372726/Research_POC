@@ -1,4 +1,57 @@
-# Project status
+# Project status — 2026-12-07
+
+Current branch: engine/v12-reference. UI implementation baseline bbffd49. This is a documentation checkpoint, not a change in runtime behavior. See [master tracker](RESEARCH_TRACKER.md) for the living roadmap and gates.
+
+## Current decision
+
+User confirmed the latest grouped toolbar/settings layout and earlier smooth replay behavior work. The screenshot shows the combined full-history engine with CHoCH-only mode on 1D display, structural labels and a paused 2026-06-26 00:00 UTC replay cutoff. This confirms interface operation, not exact reference parity or which artifact fingerprint is selected. Core UI scope is complete; further polish optional. Next work: reference validation, source acceptance, then separate approved algorithm improvements and dataset construction. No strategy or ML implementation yet.
+
+## Verified data and artifact identities
+
+| Artifact | Fingerprint / scope |
+| --- | --- |
+| Canonical 1M | 4d985c1c093ead39be100f0931196495ee2c1e33f426bceb086380c62ed0d265 |
+| Derived V1 retained | 45815707afbb13a9f6dd9a957c02427b12d28c9b3e029d2c7d4f38ec35581bab |
+| Derived V2 inspection | 8c713e899e1308bb3b58c9e1bcd665f1bceebaf9c6264c75039a41e8b203a511 |
+| 15M-only full-history candidate | 11fed6f77d6db0ba956a3ef73285431943f8e690d2c2d2d8e5072c906bd8e48e |
+| Combined full-history hybrid baseline | 0e04f764717993253c60abc788743999ea180d1401311b1cdee5df104dbe103e |
+| Combined fixed-anchor baseline | 83a02e1b5862d654b0d12bab1ed498856c51bd35134d437d81ec3082a6307a18 |
+
+Identities above record previously verified runs; UI run selection is local and may change. No inference that current selection equals baseline. Source Pine SHA-256 d08854131eaa14ba186f309480414178f487975e4dd856c86f15ec6a7c06f817.
+
+Raw coverage 3,714,122/3,714,123 observed minutes, 196 source files, one missing minute 2019-09-08 19:00 UTC. 85 canonical and 680 derived partitions verified, all 42 original and 41 direct reference samples matched V2 (overlap). 197 disputed minutes across five runs; 47 identical runs, zero failed requests. Inspection configuration written; pending_source_review. No unconditional research acceptance.
+
+Combined full usable history 2019-09-08 20:00 UTC to 2026-10-01 00:00 UTC, 247600 states, 2376 internal events, 19647 pivots, 65 Primary events (42 BOS, 20 CHoCH, 3 Failed CHoCH). Fixed-anchor May 1 2024 through same end: 84768 states. Visual indices for original selected profiles: full 151 lines/87 pivot labels; fixed 68 lines/35 pivot labels. CHoCH-only comparison 45/24/5 events; internal structure identical. Full-history audit no findings, independent 672-state prefix and mode reproduction passed. These are candidate consistency checks, not Pine equivalence.
+
+## Verification record
+
+| Checkpoint | Evidence |
+| --- | --- |
+| 1cff88b | 97 backend tests, V2 build/reuse, 765 partition checks, reference samples, source review and config |
+| 2fdb28e | 133 backend / 26 frontend, 15M full history and prefix |
+| e81e9f7 | 145 backend / 28 frontend, combined export/prefix/API smoke/build |
+| 1542457 / 20c64d9 | Primary audit and deterministic mode comparison passed |
+| 282fa0d | 157 backend / 30 frontend, fixed-anchor build and event cutoff checks |
+| 6b5ccc2 | 167 backend / 32 frontend, visual indices, causal projection, run selection and production build |
+| 2b0acb2 | 36 frontend expected; user reported successful run |
+| 0a68ad2 | 48 frontend expected; user confirmed smooth replay worked |
+| bbffd49 | 51 frontend expected; user confirmed latest layout works; screenshot supplied |
+
+Last captured complete backend suite was 167; later changes are frontend-only. Latest raw 51-test transcript not independently inspected; no new test run in this documentation checkpoint.
+
+## Open gates and known limitations
+
+- Reference parity remains false: exact matched-anchor 15M comparison limited by historical access, preliminary 4H visual agreement only; feed/initialization/tick/mode equality and exact price/time/state checks outstanding. Original Pine input and state-machine mapping must be verified before any improvement.
+- Source quality acceptance remains false; source disagreement propagation, startup/gap/inactive policy and provisional 0.10 USDT tick need explicit review.
+- Visual projection reconstructs post-decision states, not every same-slot Pine drawing operation. Coarse projection, label suppression and exact dashboard outcome text remain limitations. Inspect exact provenance in artifacts.
+- No resumable persisted engine checkpoints, universal registry finalization, final feature schema or released ML dataset. Existing whole-run export works.
+- Goal 2, further extraction modules, algorithm optimization, strategy simulation, funding policy, trade datasets and ML remain deferred pending respective specification and approval.
+- No private raw data, source or detailed research documents published.
+
+## Historical implementation log (preserved)
+
+The following records describe their original checkpoint; old pending/expected statements are superseded by the current status above.
+
 
 Stage 0 and Stage 1A inspection foundation verified; research-grade data acceptance remains open. Current branch engine/v12-reference. Primary objective: analysed market-state/event dataset, later strategy-specific execution datasets and strategy-performance prediction.
 

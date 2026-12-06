@@ -1,5 +1,7 @@
 # V12.1.3 Primary Goal 1 candidate integration
 
+> **Status update (2026-12-07):** Combined full-history target verified at e81e9f7: 145 backend, 28 frontend, 247600 states and 65 Primary events for the recorded hybrid baseline, prefix and API smoke passed. Subsequent fixed-anchor, visual and run-manager work operational; reference parity and source acceptance remain open. [Current status](../PROJECT_STATUS.md) · [Master tracker](../RESEARCH_TRACKER.md). Original checkpoint details below are preserved, including historical pending/expected statements.
+
 The verified 15m-only checkpoint at 2fdb28e generated 247600 states, 2376 parser events (1307 BOS, 539 CHoCH, 172 Failed CHoCH, 265 bootstrap, 93 priming reset), 19647 pivots, 17 warmup rows. Run fingerprint 11fed6f77d6db0ba956a3ef73285431943f8e690d2c2d2d8e5072c906bd8e48e. Prefix 672 rows matched; 133 backend and 26 frontend tests and build passed on Mac. Screenshot shows dataset-end overlays and 3000 loaded candles. Preserve this artifact and code for comparison.
 
 ## Port boundary

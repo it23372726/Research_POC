@@ -1,5 +1,7 @@
 # Stage 1A.3 historical source ingestion
 
+> **Status update (2026-12-07):** Full source inventory and baseline audit reproduced on target; 196 supplied checksums and 3,714,122 observed rows. Subsequent targeted source review found unresolved disagreements, separately flagged; checksum integrity is not proof of source equivalence. [Current status](../PROJECT_STATUS.md) · [Master tracker](../RESEARCH_TRACKER.md). Original checkpoint details below are preserved, including historical pending/expected statements.
+
 The source adapter is deliberately independent of Parquet, the API server and market engines. It reads one bounded source file at a time, verifies its bytes against the supplied checksum, validates each exact canonical row, and rejects malformed, unordered, duplicate or out-of-period rows before returning a verified source. The audit consumes sources in chronological order, accounts for missing timestamp ranges across source boundaries, and never fills gaps.
 
 ## Dataset layout (relative to a caller-supplied dataset root)

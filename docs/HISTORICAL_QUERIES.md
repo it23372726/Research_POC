@@ -1,5 +1,7 @@
 # Stage 1A.6 historical query service
 
+> **Status update (2026-12-07):** Real-data query smoke and exact availability boundary passed on target. Configured inspection uses V2 and separate retrospective quality metadata. Current frontend uses coherent replay frames; read-only candle semantics unchanged. [Current status](../PROJECT_STATUS.md) · [Master tracker](../RESEARCH_TRACKER.md). Original checkpoint details below are preserved, including historical pending/expected statements.
+
 HistoryStore is a local, read-only Python service, not an HTTP API. It explicitly selects a canonical fingerprint and, for higher timeframes, a derived fingerprint. No implicit newest version. It validates identity hashes, schema and ordered partition bounds; the derived manifest must identify the selected parent and cutoff. It validates selected file sizes and SHA-256 hashes before reading, using the trusted local publication manifests.
 
 ## Query semantics

@@ -1,5 +1,7 @@
 # Reference visual workspace and run management
 
+> **Status update (2026-12-07):** Target verification completed at 6b5ccc2: 167 backend, 32 frontend, both visual indices, causal projection and saved-run checks, production build. Subsequent UI work is presentation-only and user-checked. Remaining visual approximations and exact algorithm parity caveats still apply. [Current status](../PROJECT_STATUS.md) · [Master tracker](../RESEARCH_TRACKER.md). Original checkpoint details below are preserved, including historical pending/expected statements.
+
 ## Controlling scope
 Original user-supplied Pine reuploaded and checked byte-for-byte: 2700 lines, SHA-256 d08854131eaa14ba186f309480414178f487975e4dd856c86f15ec6a7c06f817. Private source is not added to public Git. Reference semantics frozen under REFERENCE_PARITY_POLICY.md. This increment changes presentation, explicit local run selection and configuration only. All existing algorithm/export code hashes and persisted SMC datasets remain unchanged.
 

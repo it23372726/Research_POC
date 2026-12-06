@@ -1,5 +1,7 @@
 # Canonical candle schema v1
 
+> **Status update (2026-12-07):** The exact scaled integer contract has been exercised on the complete canonical history and V2 derived store. Historical tick size remains a separate open reference-policy decision. See DATA_POLICY.md. [Current status](../PROJECT_STATUS.md) · [Master tracker](../RESEARCH_TRACKER.md). Original checkpoint details below are preserved, including historical pending/expected statements.
+
 A Candle1m is a complete observed exchange candle, with immutable nonnegative signed-int64 fields. Missing minutes are represented separately, never fabricated.
 
 | Field(s) | Representation |

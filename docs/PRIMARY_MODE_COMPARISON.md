@@ -1,5 +1,7 @@
 # Controlled Primary mode comparison
 
+> **Status update (2026-12-07):** The target comparison passed five tests, reproduced selected hybrid traces exactly, and verified identical internal structure across both modes. Hybrid counts 42/20/3 and CHoCH-only 45/24/5 are diagnostics, not tuning objectives. [Current status](../PROJECT_STATUS.md) · [Master tracker](../RESEARCH_TRACKER.md). Original checkpoint details below are preserved, including historical pending/expected statements.
+
 The verified combined audit has zero findings, 296 checked partitions and 4/4 audit tests. The hybrid run spent 183330/247600 states in active pullback and 49275 in candidate. First confirmed BOS was 181.83 days after initialization. Longest confirmed pullback 96.1875 days. This is not proof of a bug.
 
 Exact Pine source (SHA-256 d08854131eaa14ba186f309480414178f487975e4dd856c86f15ec6a7c06f817) checked at lines 1933–2067 (candidate creation, cancellation and confirmation), 2069–2158 (active pullback/recovery), 2333–2447 (4h event priority). Hybrid confirmation requires a structural CHoCH anchor, macro depth, directional evidence and progress or BOS support. CHoCH-only qualifies immediately on opposite CHoCH. Long active pullbacks can persist while no eligible close-break or matching invalidation occurs.

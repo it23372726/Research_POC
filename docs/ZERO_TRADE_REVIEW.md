@@ -1,5 +1,7 @@
 # Zero-trade price geometry review (Stage 1A.7)
 
+> **Status update (2026-12-07):** The investigation led to separate V2 trade-aware geometry and direct source-quality evidence. Both original V1 and V2 retained; review not equivalent to research-source acceptance. See STAGE1A_CHECKPOINT.md. [Current status](../PROJECT_STATUS.md) · [Master tracker](../RESEARCH_TRACKER.md). Original checkpoint details below are preserved, including historical pending/expected statements.
+
 Status: open aggregation semantics issue; no data or aggregation policy changed.
 
 ## Evidence

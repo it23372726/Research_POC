@@ -1,5 +1,7 @@
 # Stage 1A.7 — local validation
 
+> **Status update (2026-12-07):** Initial V1 price mismatch motivated the trade-aware V2 review. V2 passed all 42 original and 41 additional direct-group samples on target, with overlapping samples; targeted source discrepancies remain. See STAGE1A_CHECKPOINT.md. [Current status](../PROJECT_STATUS.md) · [Master tracker](../RESEARCH_TRACKER.md). Original checkpoint details below are preserved, including historical pending/expected statements.
+
 The verifier is read-only and uses the committed reference hashes, so no network access or extra dependencies are required at validation time.
 
 ## Reference provenance and scope

@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-07 — documentation and roadmap checkpoint
+- User confirmed latest toolbar/settings interface and previous smooth replay work; screenshot confirms 1D combined CHoCH-only display at historical cutoff. No new exact algorithm parity evidence.
+- Consolidated master tracker from POC through source/reference acceptance, later approved engine improvements, analysed dataset, strategy execution datasets and ML-ready release.
+- Updated README, current status, architecture, data policy, frontend guide and historical checkpoint notes. Older entries remain as originally recorded.
+- No runtime changes, dependencies, data rebuild, strategy implementation or training approval. Latest UI raw full-suite transcript not inspected in this checkpoint.
+
 ## Workspace layout and settings
 - Grouped top toolbar, timeframe and engine menus, chart navigation strip, collapsible replay dock, categorized display settings and organized engine-run dialog. Native accessible controls; no changes to SMC, chart data, replay frame implementation or dependencies.
 - Three isolated layout tests passed; full target build and browser verification pending.

@@ -1,47 +1,55 @@
 # Research POC
 
-Local-first research workspace for chronological BTCUSDT USD-M perpetual market-data analysis and independent, replaceable market-structure engines.
+Local-first BTCUSDT USD-M perpetual market-structure research workspace. Inspect chronological market candles and versioned SMC analysis, replay without future data, compare the reference engine with Pine, and generate reproducible research datasets. The application is not a trading platform.
 
-## Current scope
-Stage 1A: repository and data foundation. See [PROJECT_STATUS.md](PROJECT_STATUS.md), [architecture](docs/ARCHITECTURE.md), [source ingestion](docs/SOURCE_INGESTION.md) and [canonical storage](docs/CANONICAL_STORAGE.md) and [timeframe aggregation](docs/TIMEFRAME_AGGREGATION.md) and [historical queries](docs/HISTORICAL_QUERIES.md) and [validation](docs/VALIDATION.md) and [consolidated checkpoint](docs/STAGE1A_CHECKPOINT.md). The first chart workspace vertical slice is implemented; target build and browser verification pending. No market engine, trading system or ML pipeline yet.
+## Start here
 
-## Development setup
-Target: native macOS ARM64, uv-managed Python 3.12.16, Node.js 24.23.0 (frontend later).
+- [Master research tracker: POC to datasets](RESEARCH_TRACKER.md) — completed work, remaining stages, dependencies and acceptance gates.
+- [Current project status](PROJECT_STATUS.md) — verified checkpoints, identities and open limitations.
+- [Reference fidelity policy](docs/REFERENCE_PARITY_POLICY.md) — controlling rule: no algorithm improvements before reference validation.
+- [Architecture](docs/ARCHITECTURE.md) · [Data policy](docs/DATA_POLICY.md) · [Changelog](CHANGELOG.md)
+
+## Current checkpoint (2026-12-07)
+
+Active development branch: `engine/v12-reference`. Chart and replay interface accepted by user for current scope, including latest toolbar/settings layout. Full-history and fixed-anchor 15M + 4H Goal 1 candidate runs are operational. Preliminary overlapping 4H TradingView comparison is promising, not full reference certification. Source quality remains provisional; no training-approved dataset, strategy implementation or ML training. See master tracker for next tasks.
+
+## Run locally
+
+Native macOS ARM64 target; Python 3.12.16 via uv, Node 24.23.0. Both dependency locks are committed. Existing local configuration and artifacts are required; no data rebuild for ordinary UI use.
+
+From repository root on the correct branch:
 
 ```sh
-uv python install 3.12.16
-cd backend
-uv sync --locked --python 3.12.16
-uv run --locked python -m unittest discover -s tests -v
+git fetch origin
+git merge --ff-only origin/engine/v12-reference
+(cd backend && uv sync --locked --python 3.12.16)
+(cd frontend && npm ci)
+bash scripts/dev.sh
 ```
 
-Polars 1.35.2 is the first runtime dependency. The reviewed uv.lock is committed; use locked sync for reproducibility. Keep the raw dataset outside the repository. Set DATASET_ROOT in each new shell session, then follow the canonical storage guide. Historical queries additionally require the selected canonical and derived fingerprints.
+Open http://127.0.0.1:5173. Backend binds 127.0.0.1:8000. Stop with Ctrl-C. Do not expose the local service remotely; no authentication or live trading. If new to the project, first follow [Stage 1A data configuration](docs/STAGE1A_CHECKPOINT.md), [combined export](docs/PRIMARY_GOAL1.md) and [reference visual workspace](docs/REFERENCE_VISUAL_WORKSPACE.md). Raw and generated data are not bundled.
+
+## Verification
+
+```sh
+(cd backend && uv run --locked python -m unittest discover -s tests -v)
+(cd frontend && npm test && npm run build)
+```
+
+Latest expected totals 167 backend / 51 frontend. Full 167 backend and 32 frontend tests plus visual smoke passed at 6b5ccc2; subsequent frontend updates were user-checked, latest raw full-suite transcript not captured. For reference artifact/visual verification use `bash scripts/verify-reference-visuals.sh`. For creating the separate fixed-anchor comparison run use `bash scripts/verify-parity-workspace.sh`. These scripts may build/reuse artifacts; read their docs first.
+
+## Workspace
+
+Nine display intervals, independent 1M/15M/4H replay clock, continuous incremental playback, pan/zoom and follow/detach, causal developing candles, exact-value inspector, SMC visibility, structural events/levels/pivots, themes and configurable saved-run management. Chart-only settings do not alter calculation. No manual drawings. Engine selection is distinct from display timeframe and initialization. See [layout](docs/WORKSPACE_LAYOUT.md), [replay](docs/REPLAY_UX.md) and [frontend guide](frontend/README.md).
+
+## Documentation index
+
+- Data: [ingestion](docs/SOURCE_INGESTION.md), [schema](docs/CANDLE_SCHEMA.md), [canonical](docs/CANONICAL_STORAGE.md), [aggregation](docs/TIMEFRAME_AGGREGATION.md), [queries](docs/HISTORICAL_QUERIES.md), [validation](docs/VALIDATION.md), [source review](docs/ZERO_TRADE_FOLLOWUP.md), [checkpoint](docs/STAGE1A_CHECKPOINT.md).
+- Engine: [foundation](docs/ENGINE_FOUNDATION.md), [15M candidate](docs/REFERENCE15.md), [analysed data](docs/ANALYSED_DATASET.md), [Primary Goal 1](docs/PRIMARY_GOAL1.md), [audit](docs/PRIMARY_AUDIT.md), [mode comparison](docs/PRIMARY_MODE_COMPARISON.md), [parity workspace](docs/PARITY_WORKSPACE.md), [visual and run manager](docs/REFERENCE_VISUAL_WORKSPACE.md).
+- UI: [initial chart](docs/CHART_WORKSPACE.md), [chart UX](docs/CHART_UX.md), [smooth replay](docs/REPLAY_UX.md), [workspace layout](docs/WORKSPACE_LAYOUT.md).
+
+Individual design notes are historical implementation checkpoints; their old expected test counts and pending features may be superseded by the current status and tracker.
 
 ## Public repository hygiene
-Do not commit raw archives, derived data, private research documents, credentials, logs, local paths or unpublished reference scripts. Review staged changes before committing. See [data policy](docs/DATA_POLICY.md).
 
-For the current batched v2 data verification and persistent local inspection setup, follow [Stage 1A checkpoint](docs/STAGE1A_CHECKPOINT.md). Do not use provisional source-quality metadata as a model feature.
-
-## Stage 1B workspace
-From repository root on feature/chart-workspace, run `bash scripts/verify-workspace.sh` and then `bash scripts/dev.sh`. Open http://127.0.0.1:5173. Uses the existing inspection configuration; no dataset rebuild. See [chart workspace](docs/CHART_WORKSPACE.md). Python/npm locks reviewed and committed; verification uses locked synchronization.
-
-## Current focused research workspace
-Manual drawing tools are no longer part of the active interface. For causal developing candles, replay clock controls and explicitly non-SMC diagnostic engine overlays, use `bash scripts/verify-engine-workspace.sh` then `bash scripts/dev.sh` from the repository root. See [engine foundation](docs/ENGINE_FOUNDATION.md). This supersedes earlier manual-drawing and completed-only replay descriptions. Actual V12.1.3 SMC remains a separate reference-port stage.
-
-## Reference candidate development
-The first 15M V12.1.3 candidate is on engine/v12-reference. Run `bash scripts/verify-reference-workspace.sh` then `bash scripts/dev.sh` from root. See [reference candidate](docs/REFERENCE15.md). Candidate only: 4H structure and TradingView parity remain pending.
-
-## Full-history analysed candidate dataset
-Use `bash scripts/verify-history-workspace.sh` then `bash scripts/dev.sh` from root on engine/v12-reference. See [analysed dataset](docs/ANALYSED_DATASET.md). Candidate export only, not research or training approved.
-
-## Combined 15M + 4H Goal 1 candidate
-Run `bash scripts/verify-primary-workspace.sh` then `bash scripts/dev.sh`. See [Primary candidate](docs/PRIMARY_GOAL1.md). No strategy/model implementation or research acceptance.
-
-## Current development priority: reference fidelity
-The combined 15M + 4H candidate and full-history export are operational on the target. Preserve V12.1.3 behavior unchanged until the user completes visual reference validation. Only port fidelity corrections and necessary POC infrastructure adaptations are in scope. See [controlling reference parity policy](docs/REFERENCE_PARITY_POLICY.md) and [current status](PROJECT_STATUS.md); this supersedes older roadmap language about immediate algorithm improvements. No training approval.
-
-## Matched-anchor comparison checkpoint
-Run `bash scripts/verify-parity-workspace.sh` and `bash scripts/dev.sh` from root. Select V12.1.3 fixed-anchor comparison; full-history candidate remains separate. See [comparison instructions and remaining fidelity gaps](docs/PARITY_WORKSPACE.md).
-
-## Reference visual workspace and run manager
-Run `bash scripts/verify-reference-visuals.sh` then `bash scripts/dev.sh`. This uses both existing combined SMC runs, generates separate drawing indices, and adds original reference display controls and graphical run settings. See [visual workspace and remaining parity gaps](docs/REFERENCE_VISUAL_WORKSPACE.md). No algorithm semantics changed.
+Never commit raw or generated datasets, private Pine/proposal material, credentials, local configuration, local paths or logs. Keep private detailed strategy/model specifications outside public Git. Chart attribution retained. Versioned outputs and source evidence stay in the external dataset root. No automatic repairs or training approval.

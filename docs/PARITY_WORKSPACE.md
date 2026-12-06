@@ -1,5 +1,7 @@
 # Fixed-anchor reference comparison checkpoint
 
+> **Status update (2026-12-07):** The fixed-anchor workspace passed target verification at 282fa0d (157 backend, 30 frontend). Both profiles coexist. User supplied a preliminary 4H screenshot comparison, but exact matched-input 15M/4H parity is still open. See REFERENCE_VISUAL_WORKSPACE.md. [Current status](../PROJECT_STATUS.md) · [Master tracker](../RESEARCH_TRACKER.md). Original checkpoint details below are preserved, including historical pending/expected statements.
+
 Preserve V12.1.3 algorithm semantics under REFERENCE_PARITY_POLICY.md. No edits to reference15.py, primary4.py, primary_export.py or any of their existing hashed dependencies in this increment. Existing full-history run remains selected and retains identity. This is a first controlled visual comparison workflow, not final POC acceptance or TradingView certification.
 
 ## Exact source checked

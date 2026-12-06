@@ -1,5 +1,7 @@
 # V12.1.3 reference fidelity policy
 
+> **Status update (2026-12-07):** Controlling policy remains in force. User accepted the core POC UI and reported preliminary 4H visual agreement, with direct 15M history access limited. This is not explicit reference acceptance. The exact comparison, source policy and baseline freeze gates remain open. [Current status](../PROJECT_STATUS.md) · [Master tracker](../RESEARCH_TRACKER.md). Original checkpoint details below are preserved, including historical pending/expected statements.
+
 ## Controlling development instruction
 
 User direction, 2026-12-06: finish the POC so the provided V12.1.3 behaves as it does in TradingView, with full-history support and necessary POC adaptations. The user will visually compare the POC against the original Pine before further algorithm development. Do not improve the original algorithm in this phase. Earlier plans to refine structural rules before parity are superseded.

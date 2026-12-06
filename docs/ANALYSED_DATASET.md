@@ -1,5 +1,7 @@
 # Analysed market dataset: candidate export, version 1
 
+> **Status update (2026-12-07):** The 15M-only export described here remains an immutable baseline. The later combined 15M + 4H Goal 1 exporter adds Primary state and a separate event ledger; both full-history and fixed-anchor combined runs are operational. See PRIMARY_GOAL1.md. No final feature projection or training-approved release yet. [Current status](../PROJECT_STATUS.md) · [Master tracker](../RESEARCH_TRACKER.md). Original checkpoint details below are preserved, including historical pending/expected statements.
+
 ## Research goal
 The chart is an inspection/debugging consumer. The final workflow is immutable market data -> versioned SMC analysis -> causal strategy simulation -> trade outcomes -> strategy-performance prediction and selective-transfer experiments. No strategy implementation or model training in this increment. No approval of the current SMC output for research use.
 

@@ -1,5 +1,7 @@
 # Stage 1B.1: first chart workspace vertical slice
 
+> **Status update (2026-12-07):** Initial chart vertical slice retained as history. The active workspace has causal developing candles, independent replay, SMC artifact overlays and grouped settings; manual drawing tools were removed by user choice. See the frontend guide and WORKSPACE_LAYOUT.md. [Current status](../PROJECT_STATUS.md) · [Master tracker](../RESEARCH_TRACKER.md). Original checkpoint details below are preserved, including historical pending/expected statements.
+
 ## Boundary and inspection gate
 
 Use the existing fingerprinted Stage 1A inspection configuration. Source-quality review remains open; no research-grade approval. No network market requests are made by chart or API. Never overwrite canonical data or compute engine events in the UI. Known source disagreements remain visible, not deleted. Retrospective quality annotations are separate metadata, not historical model features.

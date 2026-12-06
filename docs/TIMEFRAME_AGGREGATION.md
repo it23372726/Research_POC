@@ -1,5 +1,7 @@
 # Stage 1A.5: deterministic timeframe aggregation
 
+> **Status update (2026-12-07):** Both V1 and V2 immutable versions exist; V2 is the configured inspection default and matched the sampled reference sets on target. See STAGE1A_CHECKPOINT.md for trade-aware geometry, identities and unresolved source disagreements. [Current status](../PROJECT_STATUS.md) · [Master tracker](../RESEARCH_TRACKER.md). Original checkpoint details below are preserved, including historical pending/expected statements.
+
 **Version 1 reference documentation.** Version 2 is now the default, uses active-trade OHLC where trades exist, and retains all observed slots. See [consolidated checkpoint](STAGE1A_CHECKPOINT.md). The v1 command below explicitly selects version 1.
 
 ## Semantics (aggregation version 1)
