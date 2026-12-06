@@ -36,3 +36,6 @@ Use `bash scripts/verify-history-workspace.sh` then `bash scripts/dev.sh` from r
 
 ## Combined 15M + 4H Goal 1 candidate
 Run `bash scripts/verify-primary-workspace.sh` then `bash scripts/dev.sh`. See [Primary candidate](docs/PRIMARY_GOAL1.md). No strategy/model implementation or research acceptance.
+
+## Current development priority: reference fidelity
+The combined 15M + 4H candidate and full-history export are operational on the target. Preserve V12.1.3 behavior unchanged until the user completes visual reference validation. Only port fidelity corrections and necessary POC infrastructure adaptations are in scope. See [controlling reference parity policy](docs/REFERENCE_PARITY_POLICY.md) and [current status](PROJECT_STATUS.md); this supersedes older roadmap language about immediate algorithm improvements. No training approval.
