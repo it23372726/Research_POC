@@ -1,0 +1,15 @@
+# Controlled Primary mode comparison
+
+The verified combined audit has zero findings, 296 checked partitions and 4/4 audit tests. The hybrid run spent 183330/247600 states in active pullback and 49275 in candidate. First confirmed BOS was 181.83 days after initialization. Longest confirmed pullback 96.1875 days. This is not proof of a bug.
+
+Exact Pine source (SHA-256 d08854131eaa14ba186f309480414178f487975e4dd856c86f15ec6a7c06f817) checked at lines 1933–2067 (candidate creation, cancellation and confirmation), 2069–2158 (active pullback/recovery), 2333–2447 (4h event priority). Hybrid confirmation requires a structural CHoCH anchor, macro depth, directional evidence and progress or BOS support. CHoCH-only qualifies immediately on opposite CHoCH. Long active pullbacks can persist while no eligible close-break or matching invalidation occurs.
+
+Run mode_comparison on the same frozen data and initialization as the currently selected combined artifact. It executes both existing modes without modifying their code, parameters other than hybrid flag, selected artifact or dataset. The selected-mode replay must exactly match every persisted state trace, and partition hashes are verified. Compare state disagreement, event boundary overlap, annual events, phase/cycle durations and priming resets. Internal structure hashes omit evidence but include pivots, events and state/level provenance. Evidence may differ between modes without structural changes. Hybrid candidate-wait attribution uses pre-external evidence and final candidate geometry on surviving candidate bars; creation bars are separately labelled, and overlapping failed gates are counted both individually and in combinations. The audit does not explain every historical transition or establish Pine parity.
+
+From root after update:
+```sh
+cd backend
+uv run --locked python -m unittest discover -s tests -p test_mode_comparison.py -v
+PYTHONPATH=src uv run --locked python -m research_poc.engine.mode_comparison
+```
+Five new tests and real comparison pending target execution. No full export rebuild or new dependencies. Both modes are unvalidated candidates. Do not select on event frequency or downstream strategy outcomes. Next: fixed-anchor TradingView reference comparisons with same feed and tick/parameters; separate corrected-engine experiments on actual discrepancies, source quality and gap policy. No strategies or ML yet.
