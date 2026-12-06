@@ -1,4 +1,6 @@
 import type {Annotation, Candle, Interval, Metadata} from './model';
+import {checkVisuals} from './referenceVisuals.ts';
+import type {ReferenceVisuals} from './referenceVisuals';
 
 export type Developing = {row:Candle; observed_through_ms:number; elapsed_expected_count:number;
   prefix_complete:boolean; annotation:Annotation};
@@ -14,7 +16,7 @@ export type Snapshot = {at_ms:number; decision_state:string; context_state:strin
 export type EngineResult = {available:false; reason:string} | {available:true; in_range:boolean;
   diagnostic_only:boolean; reference_parity_verified?:boolean; research_accepted?:boolean; tick_units?:number; initialization_profile?:string; primary_mode?:string; settings?:Record<string,number>; primary_settings?:Record<string,number|boolean>; reference_source_sha256?:string; engine_id:EngineId; run_fingerprint:string; start_ms:number; end_ms:number;
   as_of_ms:number; canonical_fingerprint:string; derived_fingerprint:string; quality_fingerprint:string|null;
-  snapshot:Snapshot|null; events:StructuralEvent[]};
+  snapshot:Snapshot|null; events:StructuralEvent[]; reference_visuals?:ReferenceVisuals|null};
 const widths:Record<Interval,number>={'1m':60000,'5m':300000,'15m':900000,'30m':1800000,
   '1h':3600000,'2h':7200000,'4h':14400000,'1d':86400000,'1w':604800000};
 export function bucketStart(t:number, tf:Interval):number {
@@ -91,6 +93,10 @@ export function checkedEngine(value:unknown,id:EngineId,cutoff:number,meta:Metad
           (reference && ((!combined&&l.timeframe!=='15m')||!sourceValid(l)||
             !(l.timeframe==='15m'?['weak','bos_strong']:['qualified_pullback_weak','bos_strong','failed_choch_reclaim','15m_bos_seed','transition_reference']).includes(l.provenance??'')))))
       throw Error('Ineligible engine state');
+  }
+  if(r.reference_visuals!=null){
+    if(!combined)throw Error('Unexpected reference visuals');
+    checkVisuals(r.reference_visuals,cutoff,r.snapshot?.at_ms??null);
   }
   return r;
 }

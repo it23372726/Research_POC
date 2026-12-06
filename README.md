@@ -42,3 +42,6 @@ The combined 15M + 4H candidate and full-history export are operational on the t
 
 ## Matched-anchor comparison checkpoint
 Run `bash scripts/verify-parity-workspace.sh` and `bash scripts/dev.sh` from root. Select V12.1.3 fixed-anchor comparison; full-history candidate remains separate. See [comparison instructions and remaining fidelity gaps](docs/PARITY_WORKSPACE.md).
+
+## Reference visual workspace and run manager
+Run `bash scripts/verify-reference-visuals.sh` then `bash scripts/dev.sh`. This uses both existing combined SMC runs, generates separate drawing indices, and adds original reference display controls and graphical run settings. See [visual workspace and remaining parity gaps](docs/REFERENCE_VISUAL_WORKSPACE.md). No algorithm semantics changed.

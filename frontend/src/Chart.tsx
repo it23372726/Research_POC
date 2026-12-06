@@ -6,13 +6,15 @@ import { preserveRange, initialRange } from './window';
 import type { Direction } from './window';
 import { EngineOverlay } from './EngineOverlay';
 import type { Developing, StructuralEvent, StructuralLevel } from './replay';
+import type { VisualDrawing } from './referenceVisuals';
 
 export function Chart({page, meta, onSelect, onEdge, showVolume, visible,
-                      canEarlier, canLater, developing, events, levels, followLatest}: {
+                      canEarlier, canLater, developing, events, levels, followLatest, drawings, displayStart}: {
   page: Page; meta: Metadata; onSelect: (ms: number) => void;
   onEdge: (direction: Direction) => void; showVolume: boolean; visible: number;
   canEarlier: boolean; canLater: boolean; developing: Developing | null;
   events: StructuralEvent[]; levels: StructuralLevel[]; followLatest: boolean;
+  drawings:VisualDrawing[]; displayStart:number;
 }) {
   const container = useRef<HTMLDivElement>(null);
   const chartRef = useRef<IChartApi | null>(null);
@@ -118,8 +120,8 @@ export function Chart({page, meta, onSelect, onEdge, showVolume, visible,
   }, [showVolume, meta]);
 
   useEffect(() => {
-    overlayRef.current?.setData(events, levels, times.current, page.interval);
-  }, [events, levels, page, developing]);
+    overlayRef.current?.setData(events, levels, times.current, page.interval,drawings,displayStart);
+  }, [events, levels, page, developing,drawings,displayStart]);
 
   return <div className="chart" ref={container} aria-label="Historical candlestick and volume chart"/>;
 }

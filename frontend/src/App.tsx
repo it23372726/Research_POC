@@ -3,6 +3,8 @@ import { extendWindow, startWindow, readPreferences } from './window';
 import type { CandleWindow, Direction } from './window';
 import { checkedDeveloping, checkedEngine, enginePath, eventLineOrigin } from './replay';
 import type { Developing, EngineId, EngineResult } from './replay';
+import {visibleDrawings} from './referenceVisuals';
+import {ReferenceRuns} from './ReferenceRuns';
 import type { FormEvent } from 'react';
 import { Chart } from './Chart';
 import { checkedPage, formatUnits, inputUtc, intervals, latest, parseUtc, queryPath, stepReplay, utc } from './model';
@@ -14,7 +16,7 @@ async function getJson(path: string, signal: AbortSignal): Promise<unknown> {
   return response.json();
 }
 
-function Inspector({row, annotation, meta, partial, engine, engineError}: {row?: Candle; annotation?: Annotation; meta: Metadata; partial: Developing | null; engine?: EngineResult; engineError?: string}) {
+function Inspector({row, annotation, meta, partial, engine, engineError, showDashboard}: {row?: Candle; annotation?: Annotation; meta: Metadata; partial: Developing | null; engine?: EngineResult; engineError?: string; showDashboard:boolean}) {
   const price = (v: string) => formatUnits(v, meta.price_scale);
   const fields = row ? [
     ['Open time', utc(row.open_time_ms)], [row.is_closed ? 'Available at' : 'Nominal close boundary', utc(row.available_at_ms)],
@@ -29,7 +31,10 @@ function Inspector({row, annotation, meta, partial, engine, engineError}: {row?:
     ['Actual trades', annotation?.has_trades ? 'Present' : 'None'],
     ['Source quality', annotation?.source_quality.replaceAll('_', ' ') ?? 'Unknown'],
   ] : [];
+  const dashboard=engine?.available?engine.reference_visuals?.dashboard:null;
+  const labels:Record<string,string>={ready:'4H readiness',ready_since_ms:'Ready since (availability)',direction:'4H confirmed direction',phase:'4H phase',priming_direction:'4H priming direction',cycle:'4H current cycle',priming_price_units:'Priming invalidation',last_priming_reset_ms:'Last priming reset (availability)',weak_price_units:'Weak target',candidate_strong_price_units:'Candidate Strong',protected_price_units:'Protected Strong',protected_provenance:'Protection provenance',evidence_bull:'Sequential evidence bull',evidence_bear:'Sequential evidence bear',prior_structure_scale:'15M prior structural scale',prior_vol4:'Prior 4H volatility',last_internal_failed_ms:'Last internal Failed CHoCH (availability)',anchor_ms:'Pullback anchor',structural_seen:'Opposite structure seen',progress:'Counter progress',revision:'Pullback revision',processed:'15M processed',first_open_ms:'First processed open',last_open_ms:'Last processed open'};
   return <aside className="inspector">
+    {showDashboard&&dashboard&&<><div className="panel-title">V12.1.3 state dashboard</div><dl>{Object.entries(dashboard).map(([k,v])=><div key={k}><dt>{labels[k]??k}</dt><dd>{v===null?'—':k.endsWith('_price_units')?price(String(v)):k.endsWith('_ms')?utc(Number(v)):typeof v==='number'&&!Number.isInteger(v)?v.toFixed(3):String(v)}</dd></div>)}</dl><p className="small muted">Persisted candidate state. Prior scales and availability times are explicit; exact Pine outcome-text fields are not exported.</p></>}
     <div className="panel-title">Candle inspector <span className="tag">UTC</span></div>
     <p className="muted small">Click a candle to inspect its exact values and source minutes.</p>
     {row ? <dl>{fields.map(([key, value]) => <div key={key}><dt>{key}</dt><dd>{value}</dd></div>)}</dl>
@@ -79,8 +84,15 @@ function Workspace({meta}: {meta: Metadata}) {
   const [stepMinutes, setStepMinutes] = useState<1 | 15 | 240>(15);
   const [showDeveloping, setShowDeveloping] = useState(true);
   const [engineId, setEngineId] = useState<EngineId | 'off'>('reference15-primary4');
-  const [overlay15, setOverlay15] = useState(true);
+  const [overlay15, setOverlay15] = useState(false);
   const [overlay4h, setOverlay4h] = useState(true);
+  const [showRuns,setShowRuns]=useState(false);
+  const [runRevision,setRunRevision]=useState(0);
+  const [displayStartOverride,setDisplayStartOverride]=useState<number|null>(null);
+  const [weakStrong,setWeakStrong]=useState(true);
+  const [swings,setSwings]=useState(true);
+  const [candidates,setCandidates]=useState(true);
+  const [showDashboard,setShowDashboard]=useState(true);
   const [engineResult, setEngineResult] = useState<{key:string; value?:EngineResult; error?:string}>();
   const [expanded, setExpanded] = useState<{key: string; window: CandleWindow}>();
   const [edgeError, setEdgeError] = useState('');
@@ -144,7 +156,8 @@ function Workspace({meta}: {meta: Metadata}) {
   const annotation = row && !row.is_closed ? partial?.annotation : page?.inspection_metadata.annotations[selectedIndex];
   const rangeStart = first?.open_time_ms ?? partial?.row.open_time_ms ?? Math.max(0,cutoff-1);
   const rangeEnd = Math.max(rangeStart+1, partial ? cutoff : last?.available_at_ms ?? cutoff);
-  const overlayKey = engineId !== 'off' && page ? enginePath(engineId,rangeStart,rangeEnd,cutoff) : '';
+  const combined=engineId==='reference15-primary4'||engineId==='reference15-pine';
+  const overlayKey = engineId !== 'off' && page ? enginePath(engineId,rangeStart,rangeEnd,cutoff)+(combined?'&visuals=true&refresh='+runRevision:'') : '';
   useEffect(()=>{
     if(!overlayKey || engineId==='off') return;
     const controller=new AbortController();
@@ -156,8 +169,11 @@ function Workspace({meta}: {meta: Metadata}) {
   const engineCurrent = overlayKey && engineResult?.key===overlayKey ? engineResult : undefined;
   const engine = engineCurrent?.value;
   const enabled = (tf:string)=>tf==='15m'?overlay15:overlay4h;
-  const events = engine?.available && engine.in_range ? engine.events.filter(e=>enabled(e.timeframe)) : [];
-  const levels = engine?.available && engine.in_range ? (engine.snapshot?.levels??[]).filter(l=>enabled(l.timeframe)) : [];
+  const displayStart=combined?(displayStartOverride??(engine?.available?engine.start_ms:0)):0;
+  const visual=engine?.available?engine.reference_visuals:null;
+  const events = engine?.available && engine.in_range ? engine.events.filter(e=>enabled(e.timeframe)&&e.confirmed_at_ms>=displayStart) : [];
+  const levels = engine?.available && engine.in_range && !visual ? (engine.snapshot?.levels??[]).filter(l=>enabled(l.timeframe)) : [];
+  const drawings=visual?visibleDrawings(visual,{start:displayStart,weakStrong,swings,candidates}):[];
   const goTo = useCallback((value: number) => {
     setCutoff(Math.max(meta.first_ms, Math.min(meta.cutoff_ms, value)));
     setDate(inputUtc(Math.max(meta.first_ms, Math.min(meta.cutoff_ms, value))));
@@ -235,18 +251,28 @@ function Workspace({meta}: {meta: Metadata}) {
             <span key={k}>{k[0].toUpperCase()} <b>{formatUnits(row[k === 'open' ? 'open_price_units' : k === 'high' ? 'high_price_units' : k === 'low' ? 'low_price_units' : 'close_price_units'], meta.price_scale)}</b></span>)}</div>}</div>
         <div className="legend small"><span><i className="dot amber-dot"/> Source disagreement</span><span><i className="dot purple-dot"/> Unverified window</span><span><i className="dot yellow-dot"/> Incomplete</span><span><i className="dot gray-dot"/> No trades</span></div>
         <div className="drawing-toolbar" aria-label="Engine overlays">
-          <label>Engine <select value={engineId} onChange={e=>{setPlaying(false);setEngineId(e.target.value as EngineId | 'off');}}>
+          <label>Engine <select value={engineId} onChange={e=>{setPlaying(false);setDisplayStartOverride(null);setEngineId(e.target.value as EngineId | 'off');}}>
             <option value="off">Off</option><option value="reference15-primary4">15M + 4H selected full-history run</option><option value="reference15-pine">V12.1.3 fixed-anchor comparison</option><option value="reference15-history">15M full-history candidate</option><option value="reference15-candidate">V12.1.3 May parity candidate</option><option value="diagnostic-range">Diagnostic range (not SMC)</option><option value="diagnostic-close">Diagnostic close (not SMC)</option>
           </select></label>
+          <button onClick={()=>{setPlaying(false);setShowRuns(true);}}>Engine settings / runs</button>
           <button aria-pressed={overlay15} onClick={()=>setOverlay15(v=>!v)}>15M events</button>
           <button disabled={engineId==='reference15-history'||engineId==='reference15-candidate'} aria-pressed={overlay4h && engineId!=='reference15-history'&&engineId!=='reference15-candidate'} onClick={()=>setOverlay4h(v=>!v)}>4H events</button>
           <button aria-pressed={showDeveloping} onClick={()=>{setPlaying(false);setShowDeveloping(v=>!v);}}>Developing candle</button>
           {engine?.available&&engine.initialization_profile&&<span className="small muted">{engine.initialization_profile.replaceAll("_"," ")} · {engine.primary_mode}</span>}
           {engineId!=='off' && <span className="small muted">{engineCurrent?.error ?? (!engine ? 'Loading engine output…' : !engine.available ? engine.reason : engine.in_range ? (engine.diagnostic_only ? 'Diagnostic output only — NOT SMC' : ((engine.engine_id==='reference15-primary4'||engine.engine_id==='reference15-pine')?'15M + 4H Goal 1 candidate · parity pending':'15M reference candidate · parity pending · 4H not implemented')) : 'Outside selected engine run coverage')}</span>}
         </div>
+        {combined&&<div className="drawing-toolbar" aria-label="Reference display options">
+          <button aria-pressed={weakStrong} onClick={()=>setWeakStrong(v=>!v)}>4H Weak / Strong</button>
+          <button aria-pressed={swings} onClick={()=>setSwings(v=>!v)}>4H HH / HL / LH / LL</button>
+          <button aria-pressed={candidates} onClick={()=>setCandidates(v=>!v)}>Candidate labels</button>
+          <button aria-pressed={showDashboard} onClick={()=>{setShowDashboard(v=>prefs.inspector?!v:true);setPrefs(p=>({...p,inspector:true}));}}>State dashboard</button>
+          {engine?.available&&<><label>Display start (UTC) <input type="datetime-local" value={inputUtc(displayStart)} onChange={e=>{if(e.target.value){try{const t=parseUtc(e.target.value);if(t>=meta.first_ms&&t<=meta.cutoff_ms)setDisplayStartOverride(t);}catch{/* native field may be incomplete */}}}}/></label>
+            <button onClick={()=>setDisplayStartOverride(null)}>Reset display start</button></>}
+          {engine?.available&&!visual&&<span className="small muted">Visual index not built; showing basic overlays.</span>}
+        </div>}
         {partial && <div className="small partial-status">Developing {tf.toUpperCase()} · observed through {utc(partial.observed_through_ms)} · {partial.row.observed_count}/{partial.elapsed_expected_count} elapsed minutes · not engine input</div>}
         {!current && displayPage && <div className="small partial-status">Loading cutoff · displaying completed history through {utc(displayPage.as_of_ms)}</div>}
-        {displayPage && (displayPage.rows.length || partial) ? <Chart key={tf} page={displayPage} meta={meta} onSelect={setSelected} onEdge={loadEdge} showVolume={prefs.volume} visible={prefs.visible} canEarlier={!!window?.earlier} canLater={!!window?.later} developing={partial} events={events} levels={levels} followLatest={pos.cursor===null}/>
+        {displayPage && (displayPage.rows.length || partial) ? <Chart key={tf} page={displayPage} meta={meta} onSelect={setSelected} onEdge={loadEdge} showVolume={prefs.volume} visible={prefs.visible} canEarlier={!!window?.earlier} canLater={!!window?.later} developing={partial} events={events} levels={levels} drawings={drawings} displayStart={displayStart} followLatest={pos.cursor===null}/>
           : <div className="empty">{current?.error ? <><p>{current.error}</p><button onClick={() => setRetry(n => n+1)}>Retry</button></>
             : page ? <p>No completed observed candle in this page. Return to latest or change cutoff.</p> : <p>Loading historical window…</p>}</div>}
         {edgeError && <div className="edge-notice" role="alert">{edgeError} <button onClick={()=>setEdgeError("")}>Clear error / scroll to retry</button></div>}
@@ -254,8 +280,9 @@ function Workspace({meta}: {meta: Metadata}) {
           <span>{first && last ? utc(first.open_time_ms) + ' → ' + utc(last.open_time_ms) : ''}</span>
           <a href="https://www.tradingview.com/" target="_blank" rel="noreferrer">Charts by TradingView</a></div>
       </section>
-      {prefs.inspector && <Inspector row={row} annotation={annotation} meta={meta} partial={partial} engine={engine} engineError={engineCurrent?.error}/>}
+      {prefs.inspector && <Inspector row={row} annotation={annotation} meta={meta} partial={partial} engine={engine} engineError={engineCurrent?.error} showDashboard={showDashboard}/>}
     </div>
+    {showRuns&&<ReferenceRuns initialProfile={engineId==='reference15-pine'?'pine_reference':'research_full_candidate'} onClose={()=>setShowRuns(false)} onApplied={p=>{setPlaying(false);setEngineId(p==='pine_reference'?'reference15-pine':'reference15-primary4');setDisplayStartOverride(null);setRunRevision(n=>n+1);}}/>}
     <section className="replay">
       <div className="replay-heading"><strong>Historical replay</strong><span className="tag">{cutoff === meta.cutoff_ms ? 'Dataset end' : 'Replay cutoff'}</span><b>{utc(cutoff)}</b></div>
       <div className="replay-controls">

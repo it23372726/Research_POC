@@ -18,7 +18,7 @@ def utc(t):
     return datetime.fromtimestamp(t/1000,timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
 
 
-def run_projection(view,engine_id,start,end,cutoff):
+def run_projection(view,engine_id,start,end,cutoff, *, visuals=False):
     if engine_id not in (PINE_ID,FULL_ID):
         raise ValueError("unknown combined run selector")
     artifact=load(view,PINE_CONFIG if engine_id==PINE_ID else CONFIG)
@@ -29,6 +29,9 @@ def run_projection(view,engine_id,start,end,cutoff):
     if engine_id==PINE_ID and (ident["profile"]!="pine_reference" or ident["start_ms"]!=START):
         raise ValueError("comparison selector requires exact Pine initialization")
     result=project(artifact,start,end,cutoff)
+    if visuals:
+        from research_poc.engine.reference_visuals import project_visuals
+        result["reference_visuals"]=project_visuals(artifact,result,start,end,cutoff)
     return {**result,"engine_id":engine_id,"settings":ident["settings"],
             "primary_settings":ident["primary_settings"],"reference_source_sha256":ident["source_sha256"]}
 

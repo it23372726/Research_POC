@@ -1,5 +1,9 @@
 # Changelog
 
+## Reference visual workspace and run management
+- Added read-only historical level lifecycle and confirmed pivot/candidate label projection, display filters, state dashboard, graphical original parameters and explicit localhost run management.
+- Preserved existing algorithm/export code and immutable SMC run identities. New verification pending on target; no parity or research acceptance claim.
+
 ## Primary Goal 1 combined candidate
 - Recorded verified 247600-state 15m-only full-history export and chart.
 - Added hybrid and CHoCH-only Primary controller, shared evidence, completed 4h event priority and provenance.

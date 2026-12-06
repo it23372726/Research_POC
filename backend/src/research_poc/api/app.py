@@ -1,9 +1,9 @@
-"""Read-only localhost chart transport. No engine execution or filesystem routes."""
+"""Local chart transport and explicit reference-run management; no generic filesystem routes."""
 from functools import lru_cache
 import logging
 from typing import Literal
 
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, HTTPException, Query, Request, Body
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 INTERVALS = ("1m", "5m", "15m", "30m", "1h", "2h", "4h", "1d", "1w")
@@ -93,7 +93,8 @@ def create_app(inspection=None):
     def engine(engine_id: Literal["diagnostic-range", "diagnostic-close", "reference15-candidate", "reference15-history", "reference15-primary4", "reference15-pine"],
                start_ms: int = Query(ge=0, le=MAX_SAFE_JS_INT),
                end_ms: int = Query(ge=0, le=MAX_SAFE_JS_INT),
-               as_of_ms: int = Query(ge=0, le=MAX_SAFE_JS_INT)):
+               as_of_ms: int = Query(ge=0, le=MAX_SAFE_JS_INT),
+               visuals: bool = False):
         from research_poc.engine.artifacts import load, project
         if start_ms >= end_ms:
             raise HTTPException(422, "Invalid overlay range.")
@@ -101,7 +102,7 @@ def create_app(inspection=None):
         try:
             if engine_id in ("reference15-primary4", "reference15-pine"):
                 from research_poc.engine.parity_workspace import run_projection
-                return run_projection(view, engine_id, start_ms, end_ms, min(as_of_ms, view.store.cutoff))
+                return run_projection(view, engine_id, start_ms, end_ms, min(as_of_ms, view.store.cutoff), visuals=visuals)
             if engine_id == "reference15-history":
                 from research_poc.engine.history_export import load as load_history, project as project_history
                 return project_history(load_history(view), start_ms, end_ms, min(as_of_ms, view.store.cutoff))
@@ -112,6 +113,43 @@ def create_app(inspection=None):
         except Exception:
             logger.exception("Engine artifact query failed")
             raise HTTPException(503, "Local engine artifact is unavailable or invalid.") from None
+
+    @app.get("/api/reference-runs")
+    def reference_runs():
+        from research_poc.engine.reference_runs import list_runs
+        try:
+            return list_runs(get_inspection())
+        except HTTPException:
+            raise
+        except Exception:
+            logger.exception("Reference run inventory failed")
+            raise HTTPException(503,"Reference run inventory unavailable.") from None
+
+    @app.post("/api/reference-runs/{action}")
+    def manage_reference_run(action:Literal["build","select"],request:Request,payload:dict=Body(...)):
+        from research_poc.engine.reference_runs import allowed_mutation,RUN_LOCK,build_run,select_run,parse_build
+        if not allowed_mutation(request.headers):
+            raise HTTPException(403,"Only explicit local workspace requests are allowed.")
+        if not RUN_LOCK.acquire(blocking=False):
+            raise HTTPException(409,"Another reference run operation is active.")
+        try:
+            view=get_inspection()
+            if action=="select":
+                if set(payload)!={"run_fingerprint"}:
+                    raise HTTPException(422,"Invalid run selection.")
+                return select_run(view,payload["run_fingerprint"])
+            try:
+                parse_build(payload)
+            except (ValueError,TypeError) as e:
+                raise HTTPException(422,str(e)) from None
+            return build_run(view,payload)
+        except HTTPException:
+            raise
+        except Exception:
+            logger.exception("Reference run operation failed")
+            raise HTTPException(503,"Run operation failed; previous selection retained. Check backend terminal.") from None
+        finally:
+            RUN_LOCK.release()
 
     return app
 
