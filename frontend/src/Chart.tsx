@@ -4,20 +4,28 @@ import type { IChartApi, ISeriesApi, UTCTimestamp } from 'lightweight-charts';
 import type { Metadata, Page } from './model';
 import { preserveRange, initialRange } from './window';
 import type { Direction } from './window';
+import { DrawingOverlay } from './DrawingOverlay';
+import { priceUnits } from './drawings';
+import type { Anchor, Drawing } from './drawings';
 
-export function Chart({page, meta, onSelect, onEdge, showVolume, visible}: {
-  page: Page; meta: Metadata; onSelect: (ms: number) => void;
+export function Chart({page, meta, onSelect, onEdge, showVolume, visible,
+                      canEarlier, canLater, drawings, draft}: {
+  page: Page; meta: Metadata; onSelect: (ms: number, anchor: Anchor | null) => void;
   onEdge: (direction: Direction) => void; showVolume: boolean; visible: number;
+  canEarlier: boolean; canLater: boolean; drawings: Drawing[]; draft: Anchor | null;
 }) {
   const container = useRef<HTMLDivElement>(null);
   const chartRef = useRef<IChartApi | null>(null);
   const candleRef = useRef<ISeriesApi<'Candlestick'> | null>(null);
   const volumeRef = useRef<ISeriesApi<'Histogram'> | null>(null);
   const times = useRef<number[]>([]);
-  const edge = useRef(onEdge);
+  const edge = useRef({onEdge, canEarlier, canLater});
+  const selection = useRef(onSelect);
+  const overlayRef = useRef<DrawingOverlay | null>(null);
   const updating = useRef(false);
   const previousDensity = useRef(visible);
-  useEffect(() => { edge.current = onEdge; }, [onEdge]);
+  useEffect(() => { edge.current = {onEdge, canEarlier, canLater}; }, [onEdge, canEarlier, canLater]);
+  useEffect(() => { selection.current = onSelect; }, [onSelect]);
   useEffect(() => {
     if (!container.current) return;
     const chart = createChart(container.current, {
@@ -40,18 +48,32 @@ export function Chart({page, meta, onSelect, onEdge, showVolume, visible}: {
     });
     volume.priceScale().applyOptions({scaleMargins: {top: 0.82, bottom: 0}});
     chartRef.current = chart; candleRef.current = candles; volumeRef.current = volume;
-    chart.subscribeClick(event => { if (typeof event.time === 'number') onSelect(event.time * 1000); });
+    const overlay = new DrawingOverlay(chart, candles, meta.price_scale);
+    candles.attachPrimitive(overlay);
+    overlayRef.current = overlay;
+    chart.subscribeClick(event => {
+      if (typeof event.time !== 'number') return;
+      const timeMs = event.time * 1000;
+      const price = event.point ? candles.coordinateToPrice(event.point.y) : null;
+      const units = price === null ? null : priceUnits(price, meta.price_scale);
+      selection.current(timeMs, units === null ? null : {timeMs, priceUnits: units});
+    });
     chart.timeScale().subscribeVisibleLogicalRangeChange(range => {
       if (!range || updating.current || !times.current.length) return;
       const left = range.from, right = times.current.length - 1 - range.to;
-      if (left < 60 && (right >= 60 || left < right)) edge.current('backward');
-      else if (right < 60) edge.current('forward');
+      const options = edge.current;
+      const older = options.canEarlier && left < 60;
+      const newer = options.canLater && right < 60;
+      if (older && (!newer || left <= right)) options.onEdge('backward');
+      else if (newer) options.onEdge('forward');
     });
     return () => {
+      candles.detachPrimitive(overlay);
+      overlayRef.current = null;
       chart.remove();
       chartRef.current = null; candleRef.current = null; volumeRef.current = null; times.current = [];
     };
-  }, [meta, onSelect]);
+  }, [meta]);
 
   useEffect(() => {
     const chart = chartRef.current, candles = candleRef.current, volume = volumeRef.current;
@@ -88,6 +110,10 @@ export function Chart({page, meta, onSelect, onEdge, showVolume, visible}: {
     volumeRef.current?.applyOptions({visible: showVolume});
     chartRef.current?.priceScale('right').applyOptions({scaleMargins: {top: 0.10, bottom: showVolume ? 0.24 : 0.10}});
   }, [showVolume, meta]);
+
+  useEffect(() => {
+    overlayRef.current?.setData(drawings, page.rows.map(r => r.open_time_ms), draft);
+  }, [drawings, page, draft, meta]);
 
   return <div className="chart" ref={container} aria-label="Historical candlestick and volume chart"/>;
 }

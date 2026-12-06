@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased (Stage 1B manual drawing tools)
+- Recorded target 13-test/build success and playback screenshot; automatic cursor loading interaction remains pending.
+- Added horizontal levels, trendlines, rectangles via candlestick series primitive, with manual annotation list and visibility/deletion controls.
+- Store manual drawings by dataset identity in browser localStorage; filter by timeframe and replay creation cutoff. No candle modification or autoscale contribution.
+- Improved edge selection when only one direction is available.
+- Six new isolated drawing-model tests passed and helper TypeScript check succeeded; actual UI build and primitive rendering pending target. No new dependencies.
+
 ## Unreleased (Stage 1B navigation/replay)
 - Recorded target full verification of the initial workspace: 103 backend tests, six frontend tests, real API smoke checks and production build.
 - Added bounded bidirectional rolling history, timestamp-based logical viewport restoration and stale edge-request cancellation.

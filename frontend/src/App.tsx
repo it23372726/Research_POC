@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { extendWindow, startWindow, readPreferences } from './window';
 import type { CandleWindow, Direction } from './window';
+import { makeDrawing, readDrawings, visibleDrawings, MAX_DRAWINGS } from './drawings';
+import type { Anchor, DrawingKind } from './drawings';
 import type { FormEvent } from 'react';
 import { Chart } from './Chart';
 import { checkedPage, formatUnits, inputUtc, intervals, latest, parseUtc, queryPath, stepReplay, utc } from './model';
@@ -56,6 +58,20 @@ function Workspace({meta}: {meta: Metadata}) {
     catch { return readPreferences(null); }
   });
   const [playing, setPlaying] = useState(false);
+  const drawingStorageKey = 'research-poc-manual-v1:' + meta.derived_fingerprint;
+  const [drawingInitial] = useState(() => {
+    try { return {rows: readDrawings(localStorage.getItem(drawingStorageKey)), error: ''}; }
+    catch { return {rows: [], error: 'Stored drawings could not be read. Existing storage has been left unchanged.'}; }
+  });
+  const [drawings, setDrawings] = useState(drawingInitial.rows);
+  const [drawingTool, setDrawingTool] = useState<DrawingKind | 'select'>('select');
+  const [draft, setDraft] = useState<Anchor | null>(null);
+  const [drawingError, setDrawingError] = useState(drawingInitial.error);
+  useEffect(() => {
+    if (drawingInitial.error) return;
+    try { localStorage.setItem(drawingStorageKey, JSON.stringify(drawings)); }
+    catch { setDrawingError('Could not save drawings. Current changes are session-only.'); }
+  }, [drawings, drawingStorageKey, drawingInitial.error]);
   const [expanded, setExpanded] = useState<{key: string; window: CandleWindow}>();
   const [edgeError, setEdgeError] = useState('');
   const [edgeLoading, setEdgeLoading] = useState(false);
@@ -66,6 +82,8 @@ function Workspace({meta}: {meta: Metadata}) {
   }, [prefs]);
   const path = queryPath(tf, cutoff, pos);
   const key = path + '#' + retry;
+  useEffect(() => { setDraft(null); setDrawingTool('select'); }, [key]);
+  useEffect(() => { if (playing) { setDraft(null); setDrawingTool('select'); } }, [playing]);
   useEffect(() => {
     const controller = new AbortController();
     getJson(path, controller.signal).then(value => checkedPage(value, tf, cutoff, meta))
@@ -104,6 +122,33 @@ function Workspace({meta}: {meta: Metadata}) {
   const selectedIndex = index >= 0 ? index : (page?.rows.length ?? 0) - 1;
   const row = page?.rows[selectedIndex];
   const annotation = page?.inspection_metadata.annotations[selectedIndex];
+  const shownDrawings = visibleDrawings(drawings, tf, cutoff);
+  const listedDrawings = drawings.filter(d => d.interval === tf && d.createdAt <= cutoff);
+  function selectTool(tool: DrawingKind | 'select') {
+    setPlaying(false);
+    setDraft(null);
+    setDrawingTool(tool);
+    if (!drawingInitial.error) setDrawingError('');
+  }
+  function onChartSelect(ms: number, anchor: Anchor | null) {
+    const candle = page?.rows.find(r => r.open_time_ms === ms);
+    if (!candle || candle.available_at_ms > cutoff) return;
+    setSelected(ms);
+    if (playing || drawingTool === 'select' || drawingInitial.error || !anchor) return;
+    if (drawings.length >= MAX_DRAWINGS) { setDrawingError('Drawing limit reached. Remove an existing drawing first.'); return; }
+    if (drawingTool !== 'horizontal' && !draft) {
+      setDraft(anchor);
+      return;
+    }
+    try {
+      const anchors = drawingTool === 'horizontal' ? [anchor] : [draft!, anchor];
+      const drawing = makeDrawing(crypto.randomUUID(), drawingTool, tf, cutoff, anchors);
+      setDrawings(old => [...old, drawing]);
+      setDraft(null);
+      setDrawingTool('select');
+      setDrawingError('');
+    } catch (error) { setDrawingError(error instanceof Error ? error.message : 'Invalid drawing'); }
+  }
   const first = page?.rows[0];
   const last = page?.rows.at(-1);
   const goTo = useCallback((value: number) => {
@@ -181,7 +226,30 @@ function Workspace({meta}: {meta: Metadata}) {
           {row && <div className="ohlc">{(['open','high','low','close'] as const).map(k =>
             <span key={k}>{k[0].toUpperCase()} <b>{formatUnits(row[k === 'open' ? 'open_price_units' : k === 'high' ? 'high_price_units' : k === 'low' ? 'low_price_units' : 'close_price_units'], meta.price_scale)}</b></span>)}</div>}</div>
         <div className="legend small"><span><i className="dot amber-dot"/> Source disagreement</span><span><i className="dot purple-dot"/> Unverified window</span><span><i className="dot yellow-dot"/> Incomplete</span><span><i className="dot gray-dot"/> No trades</span></div>
-        {page && page.rows.length ? <Chart key={key} page={page} meta={meta} onSelect={setSelected} onEdge={loadEdge} showVolume={prefs.volume} visible={prefs.visible}/>
+        <div className="drawing-toolbar" aria-label="Manual drawing tools">
+          <span className="muted small">Manual tools</span>
+          <button aria-pressed={drawingTool === 'select'} onClick={()=>selectTool('select')}>Cursor</button>
+          <button disabled={!page?.rows.length || !!drawingInitial.error} aria-pressed={drawingTool === 'horizontal'} onClick={()=>selectTool('horizontal')}>Horizontal level</button>
+          <button disabled={!page?.rows.length || !!drawingInitial.error} aria-pressed={drawingTool === 'trend'} onClick={()=>selectTool('trend')}>Trendline</button>
+          <button disabled={!page?.rows.length || !!drawingInitial.error} aria-pressed={drawingTool === 'rectangle'} onClick={()=>selectTool('rectangle')}>Rectangle</button>
+          {drawingTool !== 'select' && <button onClick={()=>selectTool('select')}>Cancel</button>}
+          <span className="muted small">{drawingTool === 'select' ? 'Click a candle to inspect'
+            : drawingTool === 'horizontal' ? 'Click a price on an observed candle'
+            : draft ? 'Click a different observed candle for the second anchor' : 'Click the first anchor'}</span>
+        </div>
+        <details className="drawing-list">
+          <summary>Manual annotations ({listedDrawings.length}) · {tf.toUpperCase()} · browser-local</summary>
+          <p className="small muted">Drawings are not engine signals. They appear only at or after their creation cutoff. Two-point shapes require both anchor candles in the loaded window.</p>
+          {listedDrawings.length === 0 && <p className="small muted">No drawings for this timeframe and cutoff.</p>}
+          {listedDrawings.map(d => <div className="drawing-item" key={d.id}>
+            <div><strong>{d.label}</strong> <span className="small muted">{d.anchors.map(a => formatUnits(a.priceUnits, meta.price_scale)).join(' → ')}</span>
+              <div className="small muted">Created at cutoff {utc(d.createdAt)}</div></div>
+            <button disabled={!!drawingInitial.error} onClick={()=>setDrawings(old=>old.map(x=>x.id===d.id?{...x,hidden:!x.hidden}:x))}>{d.hidden ? 'Show' : 'Hide'}</button>
+            <button disabled={!!drawingInitial.error} onClick={()=>setDrawings(old=>old.filter(x=>x.id!==d.id))}>Delete</button>
+          </div>)}
+        </details>
+        {drawingError && <div className="edge-notice" role="alert">{drawingError}</div>}
+        {page && page.rows.length ? <Chart key={key} page={page} meta={meta} onSelect={onChartSelect} onEdge={loadEdge} showVolume={prefs.volume} visible={prefs.visible} canEarlier={!!window?.earlier} canLater={!!window?.later} drawings={shownDrawings} draft={draft}/>
           : <div className="empty">{current?.error ? <><p>{current.error}</p><button onClick={() => setRetry(n => n+1)}>Retry</button></>
             : page ? <p>No completed observed candle in this page. Return to latest or change cutoff.</p> : <p>Loading historical window…</p>}</div>}
         {edgeError && <div className="edge-notice" role="alert">{edgeError} <button onClick={()=>setEdgeError("")}>Clear error / scroll to retry</button></div>}

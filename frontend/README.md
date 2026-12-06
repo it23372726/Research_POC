@@ -16,3 +16,5 @@ The first slice supports nine timeframes, 1500-candle pages, chart pan/zoom with
 See [workspace specification](../docs/CHART_WORKSPACE.md). Target screenshot confirms initial real-data browser rendering. Full test output and interaction checklist remain pending. Chart technology: TradingView Lightweight Charts, Apache-2.0; attribution link and logo retained.
 
 Navigation refinement: pan near the loaded edge to fetch the adjacent page while retaining at most 4500 candles. Earlier/Later buttons still jump pages. Volume/Inspector and density controls are persisted in local browser storage. Play/pause runs on the 15m decision grid, with 1x/2x/4x speed and bracket/space shortcuts. No partial candle reconstruction. Target browser interaction pending for this increment.
+
+Manual drawing tools: horizontal price level (one click), trendline or rectangle (two different candle clicks), Cancel, annotation list with hide/show/delete. Browser-local dataset/timeframe scoped storage, creation-cutoff filter in replay. Drawings do not alter data; two-anchor shapes require both candles loaded. No dependency changes. See CHART_WORKSPACE.md for the target verification checklist.
