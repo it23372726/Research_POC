@@ -23,4 +23,4 @@ Do not commit raw archives, derived data, private research documents, credential
 For the current batched v2 data verification and persistent local inspection setup, follow [Stage 1A checkpoint](docs/STAGE1A_CHECKPOINT.md). Do not use provisional source-quality metadata as a model feature.
 
 ## Stage 1B workspace
-From repository root on feature/chart-workspace, run `bash scripts/verify-workspace.sh` and then `bash scripts/dev.sh`. Open http://127.0.0.1:5173. Uses the existing inspection configuration; no dataset rebuild. See [chart workspace](docs/CHART_WORKSPACE.md). New Python/npm locks require target resolution and review.
+From repository root on feature/chart-workspace, run `bash scripts/verify-workspace.sh` and then `bash scripts/dev.sh`. Open http://127.0.0.1:5173. Uses the existing inspection configuration; no dataset rebuild. See [chart workspace](docs/CHART_WORKSPACE.md). Python/npm locks reviewed and committed; verification uses locked synchronization.

@@ -1,6 +1,6 @@
 # Project status
 
-Stage 0 and Stage 1A inspection-data foundation verified on target macOS. Research-grade data acceptance remains open. Stage 1B first chart vertical slice implemented on feature/chart-workspace, target integration pending.
+Stage 0 and Stage 1A inspection-data foundation verified on target macOS. Research-grade data acceptance remains open. Stage 1B first chart vertical slice implemented on feature/chart-workspace, initial target browser render confirmed; full test and interaction evidence pending.
 
 ## Verified inspection baseline
 - 97/97 tests passed on target Mac at 1cff88b.
@@ -11,11 +11,11 @@ Stage 0 and Stage 1A inspection-data foundation verified on target macOS. Resear
 - Data foundation checkpoint recorded on feature/data-pipeline at c513469. No canonical/raw changes.
 
 ## Stage 1B
-- [ ] First chart vertical slice: API, React/TS/Vite/Lightweight Charts, 9 intervals, volume, manual bounded paging, cutoff stepping, inspector, separate data quality annotations (implemented; target build/browser pending).
+- [ ] First chart vertical slice: API, React/TS/Vite/Lightweight Charts, 9 intervals, volume, manual bounded paging, cutoff stepping, inspector, separate data quality annotations (implemented; target screenshot confirms initial rendering).
 - [ ] Chart interaction refinements, persistent manual drawings/settings and browser regression tests.
 - [ ] Chart acceptance.
 
-Six new API tests passed in isolated Python 3.13.5 using the pinned FastAPI version and synthetic store; six frontend data contract tests passed in Node 22.16.0, strict TypeScript model check passed. Tested source hashes match committed files. Full target suite (103 tests), real configured API smoke check, npm dependency resolution/build and browser checks pending. New Python and npm locks need target generation/review.
+Six new API tests passed in isolated Python 3.13.5 using the pinned FastAPI version and synthetic store; six frontend data contract tests passed in Node 22.16.0, strict TypeScript model check passed. Tested source hashes match committed files. User supplied a screenshot of the running chart with 1500 real 15m candles and matching dataset-end cutoff. Both exact generated lock files reviewed and committed; public registry sources, direct pins match project manifests. Full 103-test output, real configured API smoke output, frontend test/build output and interaction checklist not supplied.
 
 ## Next
-Run scripts/verify-workspace.sh and scripts/dev.sh on target Mac. Review both lock files, integration output and chart screenshot. No market engine, strategy or ML implementation in this slice. See docs/CHART_WORKSPACE.md and docs/STAGE1A_CHECKPOINT.md.
+Run scripts/verify-workspace.sh and scripts/dev.sh on target Mac. Capture remaining verification output and interaction evidence; locks are already committed. No market engine, strategy or ML implementation in this slice. See docs/CHART_WORKSPACE.md and docs/STAGE1A_CHECKPOINT.md.

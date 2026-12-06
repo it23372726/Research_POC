@@ -1,5 +1,10 @@
 # Changelog
 
+## Stage 1B.1 dependency checkpoint
+- Reviewed and committed exact target-generated Python and npm locks.
+- Recorded initial real-data browser render from user screenshot; full target test/build output and interaction checks still pending.
+- Verification now uses locked sync and npm ci.
+
 ## Unreleased (Stage 1B.1)
 - Added read-only local FastAPI transport and React/TypeScript candlestick/volume workspace.
 - Added bounded paging, UTC replay cutoff steps, exact quantities and provenance/quality inspector.

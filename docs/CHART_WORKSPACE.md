@@ -19,3 +19,6 @@ Six synthetic FastAPI transport tests passed locally under Python 3.13.5 with Fa
 ## Deferred within Stage 1B
 
 Smooth infinite-scroll prefetch and viewport preservation across pages; drawing toolbar/persistence; richer chart settings and keyboard controls; replay autoplay and developing-candle reconstruction; browser E2E tests; polished multi-panel workflow. Engine registry, events, settings and comparison require Stage 1C onward. This first vertical slice uses React state and custom CSS rather than introducing Zustand/TanStack Query/Tailwind/shadcn prematurely; introduce them when state and UI complexity justify it. Backend FastAPI dependencies and frontend npm lock must be resolved and reviewed on target before final reproducibility. No new raw dataset.
+
+## Initial target rendering and dependency lock checkpoint
+User screenshot confirms real-data browser chart, 1500 15m candles, volume, inspector and dataset-end UTC cutoff. This is not proof of all browser interactions or successful full test/build run. Uploaded Python and npm locks reviewed for exact direct pins and public registry sources, and committed byte-identically. Verification script now uses locked sync and npm ci, no automatic lock regeneration. Full target test/build output and manual interaction checks remain pending.
