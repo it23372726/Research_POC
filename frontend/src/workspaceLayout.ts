@@ -1,0 +1,30 @@
+/** Workspace presentation choices only. Values are existing API selectors. */
+import type {Interval} from './model';
+import type {EngineId} from './replay';
+export const intervalGroups:readonly {label:string;items:readonly Interval[]}[]=[
+  {label:'Minutes',items:['1m','5m','15m','30m']},
+  {label:'Hours',items:['1h','2h','4h']},
+  {label:'Days',items:['1d','1w']},
+];
+export const favoriteIntervals:readonly Interval[]=['1m','5m','15m','1h','4h','1d'];
+export const engineGroups:readonly {label:string;items:readonly {value:EngineId|'off';label:string;short:string}[]}[]=[
+  {label:'V12.1.3 combined',items:[
+    {value:'reference15-primary4',label:'Full history · 15M + 4H',short:'V12.1.3 · Full history'},
+    {value:'reference15-pine',label:'Fixed Pine anchor · 15M + 4H',short:'V12.1.3 · Pine anchor'}]},
+  {label:'15M reference candidates',items:[
+    {value:'reference15-history',label:'Full-history 15M',short:'15M · Full history'},
+    {value:'reference15-candidate',label:'May 2024 15M',short:'15M · Pine anchor'}]},
+  {label:'Diagnostics (not SMC)',items:[
+    {value:'diagnostic-range',label:'Diagnostic range',short:'Diagnostic range'},
+    {value:'diagnostic-close',label:'Diagnostic close',short:'Diagnostic close'}]},
+  {label:'Visibility',items:[{value:'off',label:'No engine overlay',short:'Engine off'}]},
+];
+export function engineLabel(id:EngineId|'off'):string{
+  return engineGroups.flatMap(g=>g.items).find(e=>e.value===id)?.short??'Engine';
+}
+export function intervalLabel(t:Interval):string{
+  return t==='1d'?'1D':t==='1w'?'1W':t;
+}
+export function formatReplayStep(step:1|15|240):string{
+  return step===240?'4h':step+'m';
+}

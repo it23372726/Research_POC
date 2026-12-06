@@ -35,3 +35,6 @@ User reuploaded exact 2700-line V12.1.3 source (hash unchanged). Preliminary use
 
 ## Smooth replay and chart navigation
 User confirmed previous UI ran successfully; reported blinking/recentering and inability to pan while playing. Implemented atomic validated replay frames, incremental candle/volume updates, bounded retained history, follow/detach, edge loading during playback, resizable inspector, label collision avoidance and stable status layout. 12 new helper tests pass in isolated Node with exact staged blob identity; full target 48 frontend tests/build/browser checks pending. Backend and all engine/data/validator code unchanged. See docs/REPLAY_UX.md. No Pine parity or research acceptance claim.
+
+## Workspace chrome and settings organization
+User confirmed smooth replay worked. TradingView-inspired grouped toolbar/dropdowns, compact indicator status, bottom navigation, collapsible replay dock and separate chart/engine settings dialogs. Original calculations, replay frame/viewport implementations, request validators, run operations and dataset fingerprints preserved. Three new isolated layout helper tests passed, exact Git hashes verified; target 51 frontend tests and browser/build pending. See docs/WORKSPACE_LAYOUT.md. Reference parity/research acceptance pending.

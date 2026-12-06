@@ -7,11 +7,13 @@ import { checkedDeveloping, checkedEngine, enginePath, eventLineOrigin } from '.
 import type { Developing, EngineId, EngineResult } from './replay';
 import {visibleDrawings} from './referenceVisuals';
 import {ReferenceRuns} from './ReferenceRuns';
+import {TimeframePicker,EnginePicker,ToolButton,WorkspaceDialog,UiIcon} from './WorkspaceControls';
+import {engineLabel,formatReplayStep} from './workspaceLayout';
 import {readAppearance,replayStart,priceChange} from './workspaceUi';
 import type {InspectorTab} from './workspaceUi';
 import type { FormEvent, PointerEvent as ReactPointerEvent, KeyboardEvent as ReactKeyboardEvent, CSSProperties } from 'react';
 import { Chart } from './Chart';
-import { checkedPage, formatUnits, inputUtc, intervals, latest, parseUtc, queryPath, stepReplay, utc } from './model';
+import { checkedPage, formatUnits, inputUtc, latest, parseUtc, queryPath, stepReplay, utc } from './model';
 import type { Annotation, Candle, Interval, Metadata, Page, Position } from './model';
 
 async function getJson(path: string, signal: AbortSignal): Promise<unknown> {
@@ -103,6 +105,8 @@ function Workspace({meta}: {meta: Metadata}) {
   const [hovered,setHovered]=useState<number|null>(null);
   const [choosingReplay,setChoosingReplay]=useState(false);
   const [showLayers,setShowLayers]=useState(false);
+  const [settingsTab,setSettingsTab]=useState<'canvas'|'layers'>('canvas');
+  const [replayOpen,setReplayOpen]=useState(true);
   const [focusChart,setFocusChart]=useState(false);
   const [viewReset,setViewReset]=useState(0);
   const [playing, setPlaying] = useState(false);
@@ -249,13 +253,13 @@ function Workspace({meta}: {meta: Metadata}) {
   },[playing,ready,error,edgeLoading,cutoff,meta,prefs.speed,goTo,stepMinutes,engineId,engine,choosingReplay,showRuns]);
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
-      if(event.key==='Escape'&&!showRuns){setChoosingReplay(false);setDateError('');setShowLayers(false);setFocusChart(false);return;}
-      if (showRuns||choosingReplay||event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey ||
+      if(event.key==='Escape'&&!showRuns&&!showLayers){setChoosingReplay(false);setDateError('');setShowLayers(false);setFocusChart(false);return;}
+      if (showRuns||showLayers||choosingReplay||event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey ||
           (event.target instanceof HTMLElement && (event.target.isContentEditable ||
            ['INPUT','SELECT','TEXTAREA','BUTTON','A'].includes(event.target.tagName)))) return;
       if (event.code === 'Space' && !event.repeat) {
         event.preventDefault();
-        if(playing||ready&&cutoff<meta.cutoff_ms)setPlaying(v=>!v);
+        if(playing||ready&&cutoff<meta.cutoff_ms){setReplayOpen(true);setPlaying(v=>!v);}
       } else if (event.key === '[' || event.key === ']') {
         event.preventDefault();
         if(ready&&!edgeLoading)stepTo(stepReplay(cutoff, event.key === '[' ? -1 : 1, meta, stepMinutes));
@@ -263,7 +267,7 @@ function Workspace({meta}: {meta: Metadata}) {
     }
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
-  }, [cutoff,meta,stepTo,stepMinutes,showRuns,choosingReplay,ready,edgeLoading,playing]);
+  }, [cutoff,meta,stepTo,stepMinutes,showRuns,showLayers,choosingReplay,ready,edgeLoading,playing]);
   function jump(event: FormEvent) {
     event.preventDefault();
     try {
@@ -277,61 +281,45 @@ function Workspace({meta}: {meta: Metadata}) {
     setSelected(null);setHovered(null);
   }
 
+  function openSettings(tab:'canvas'|'layers'){
+    setPlaying(false);setChoosingReplay(false);setSettingsTab(tab);setShowLayers(true);
+  }
+  function toggleInspector(){
+    if(focusChart){setFocusChart(false);setPrefs(p=>({...p,inspector:true}));}
+    else setPrefs(p=>({...p,inspector:!p.inspector}));
+  }
+  function toggleReplay(){
+    if(replayOpen){setPlaying(false);setChoosingReplay(false);}
+    setReplayOpen(v=>!v);
+  }
   return <main className={"workspace theme-"+appearance.theme+(focusChart?" chart-focus":"")}>
-    <header className="topbar">
-      <div className="brand"><span className="brand-mark">R</span><div><strong>Research POC</strong><span>MARKET STRUCTURE LAB</span></div></div>
-      <div className="instrument"><strong>{meta.symbol}</strong><span>{meta.market} · Binance</span></div>
-      <div className="top-right"><span className="tag">Historical · UTC</span><span className="tag amber">Parity pending</span><button title="Switch chart appearance" onClick={()=>setAppearance(p=>({...p,theme:p.theme==="dark"?"light":"dark"}))}>{appearance.theme==="dark"?"☀ Light":"☾ Dark"}</button></div>
-    </header>
-    <div className="quality-strip" title="Quality annotations are retrospective, not trading features."><span className="quality-dot"/> Provisional historical data <span className="muted">· Archive/API disagreements flagged · Retrospective annotations · Not training-approved</span></div>
-    <div className="toolbar">
-      <div className="timeframes" aria-label="Display timeframe">{intervals.map(t =>
-        <button key={t} className={tf === t ? 'active' : ''} aria-pressed={tf === t}
-          onClick={() => {setPlaying(false); setTf(t); setPos(latest);setFollow(true);viewportAnchor.current=null; setSelected(null);setHovered(null);setChoosingReplay(false);}}>{t.toUpperCase()}</button>)}</div>
-      <div className="pages">
-        <button disabled={!ready||!first || !window?.earlier || edgeLoading}
-          onClick={() => first && move('backward', first.open_time_ms)}>‹ Earlier</button>
-        <button disabled={!ready||!last || !window?.later || last.available_at_ms >= cutoff || edgeLoading}
-          onClick={() => last && move('forward', last.open_time_ms)}>Later ›</button>
-        <button onClick={() => {setChoosingReplay(false);setHovered(null);setSelected(null);followReplay();}}>Latest at cutoff</button>
-        <button aria-pressed={follow&&!window?.later} onClick={()=>follow&&!window?.later?setFollow(false):followReplay()} title="Follow new bars; dragging away from the right edge detaches the view">{follow&&!window?.later?'Following':'Follow replay'}</button>
-        <span className="toolbar-separator"/><button title="Reset view to latest loaded candles and autoscale" onClick={()=>setViewReset(n=>n+1)}>Reset view</button>
-        <button aria-pressed={appearance.grid} title="Toggle chart grid" onClick={()=>setAppearance(p=>({...p,grid:!p.grid}))}>Grid</button>
-        <button aria-pressed={prefs.volume} onClick={() => setPrefs(p=>({...p,volume:!p.volume}))}>Volume</button>
-        <button aria-pressed={prefs.inspector&&!focusChart} onClick={()=>{if(focusChart){setFocusChart(false);setPrefs(p=>({...p,inspector:true}));}else setPrefs(p=>({...p,inspector:!p.inspector}));}}>Inspector</button>
-        <button aria-pressed={focusChart} onClick={()=>{setFocusChart(v=>!v);setShowLayers(false);}} title="Toggle chart focus mode">{focusChart?"Exit focus":"Focus"}</button>
-        <label className="small">Density <select value={prefs.visible} onChange={e=>setPrefs(p=>({...p,visible:Number(e.target.value)}))}>
-          <option value={80}>80</option><option value={140}>140</option><option value={250}>250</option>
-        </select></label>
+    <header className="workspace-toolbar" aria-label="Chart toolbar">
+      <div className="toolbar-group identity-group"><span className="brand-mark" title="Research POC · Market Structure Lab">R</span><div className="symbol-lockup"><strong>{meta.symbol}</strong><span>PERPETUAL · BINANCE</span></div></div>
+      <div className="toolbar-group"><TimeframePicker value={tf} onChange={t=>{setPlaying(false);setTf(t);setPos(latest);setFollow(true);viewportAnchor.current=null;setSelected(null);setHovered(null);setChoosingReplay(false);}}/></div>
+      <div className="toolbar-group engine-group"><EnginePicker value={engineId} onChange={id=>{setPlaying(false);setDisplayStartOverride(null);setEngineId(id);}}/><ToolButton icon="settings" label="Engine settings / runs" onClick={()=>{setPlaying(false);setChoosingReplay(false);setShowRuns(true);}}/></div>
+      <div className="toolbar-group replay-group"><ToolButton icon="replay" label="Replay" text pressed={replayOpen} onClick={toggleReplay}/></div>
+      <div className="toolbar-spacer"/>
+      <div className="toolbar-group toolbar-end">
+        <ToolButton icon="layers" label="Structure visibility" onClick={()=>openSettings('layers')}/>
+        <ToolButton icon="settings" label="Chart settings" onClick={()=>openSettings('canvas')}/>
+        <ToolButton icon="panel" label="Research inspector" pressed={prefs.inspector&&!focusChart} onClick={toggleInspector}/>
+        <ToolButton icon={focusChart?'minimize':'maximize'} label={focusChart?'Exit chart focus':'Chart focus'} pressed={focusChart} onClick={()=>{setFocusChart(v=>!v);setShowLayers(false);}}/>
       </div>
-    </div>
+    </header>
+    <div className="quality-strip" title="Quality annotations are retrospective, not trading features."><span className="quality-dot"/> Provisional historical data <span className="muted">· Archive/API disagreements flagged · Retrospective annotations · Not training-approved</span><span className="quality-tail">Parity pending · UTC</span></div>
     <div ref={bodyRef} style={{"--inspector-width":panelWidth+"px"} as CSSProperties} className={prefs.inspector&&!focusChart ? "body resizable" : "body without-inspector"}>
       <section className="chart-panel">
         <div className="chart-heading"><div className="chart-symbol"><strong>{meta.symbol} perpetual · {tf.toUpperCase()}</strong> <span className="muted">BINANCE</span></div>
           {headerRow && <div className="ohlc" title={"Candle "+utc(headerRow.open_time_ms)}>{(['open','high','low','close'] as const).map(k =>
             <span key={k}>{k[0].toUpperCase()} <b>{formatUnits(headerRow[k === 'open' ? 'open_price_units' : k === 'high' ? 'high_price_units' : k === 'low' ? 'low_price_units' : 'close_price_units'], meta.price_scale)}</b></span>)}{change&&<span className={change.positive?"price-up":"price-down"}>{change.positive?"+":"−"}{formatUnits(change.units,meta.price_scale)} ({change.positive?"+":"−"}{change.percent}%)</span>}</div>}</div>
         <div className="legend small"><span><i className="dot amber-dot"/> Source disagreement</span><span><i className="dot purple-dot"/> Unverified window</span><span><i className="dot yellow-dot"/> Incomplete</span><span><i className="dot gray-dot"/> No trades</span></div>
-        <div className="drawing-toolbar" aria-label="Engine overlays">
-          <label>Engine <select value={engineId} onChange={e=>{setPlaying(false);setDisplayStartOverride(null);setEngineId(e.target.value as EngineId | 'off');}}>
-            <option value="off">Off</option><option value="reference15-primary4">15M + 4H selected full-history run</option><option value="reference15-pine">V12.1.3 fixed-anchor comparison</option><option value="reference15-history">15M full-history candidate</option><option value="reference15-candidate">V12.1.3 May parity candidate</option><option value="diagnostic-range">Diagnostic range (not SMC)</option><option value="diagnostic-close">Diagnostic close (not SMC)</option>
-          </select></label>
-          <button onClick={()=>{setPlaying(false);setChoosingReplay(false);setShowRuns(true);}}>⚙ Settings / runs</button>
-          <button aria-pressed={showLayers} onClick={()=>setShowLayers(v=>!v)}>Layers {showLayers?"▴":"▾"}</button>
-          <button aria-pressed={overlay15} onClick={()=>setOverlay15(v=>!v)}>15M events</button>
-          <button disabled={engineId==='reference15-history'||engineId==='reference15-candidate'} aria-pressed={overlay4h && engineId!=='reference15-history'&&engineId!=='reference15-candidate'} onClick={()=>setOverlay4h(v=>!v)}>4H events</button>
-          <button aria-pressed={showDeveloping} onClick={()=>{setPlaying(false);setShowDeveloping(v=>!v);}}>Developing candle</button>
-          {engine?.available&&engine.initialization_profile&&<span className="small muted">{engine.initialization_profile.replaceAll("_"," ")} · {engine.primary_mode}</span>}
-          {engineId!=='off' && <span className="small muted">{error ?? (!engine ? 'Loading engine output…' : !engine.available ? engine.reason : engine.in_range ? (engine.diagnostic_only ? 'Diagnostic output only — NOT SMC' : ((engine.engine_id==='reference15-primary4'||engine.engine_id==='reference15-pine')?'15M + 4H Goal 1 candidate · parity pending':'15M reference candidate · parity pending · 4H not implemented')) : 'Outside selected engine run coverage')}</span>}
+        <div className="indicator-status">
+          <span className="indicator-name" title={engineLabel(engineId)}>{engineLabel(engineId)}</span>
+          <button className="indicator-toggle" aria-pressed={overlay15} onClick={()=>setOverlay15(v=>!v)}>15M</button>
+          <button className="indicator-toggle" disabled={engineId==='reference15-history'||engineId==='reference15-candidate'} aria-pressed={overlay4h&&engineId!=='reference15-history'&&engineId!=='reference15-candidate'} onClick={()=>setOverlay4h(v=>!v)}>4H</button>
+          {engine?.available&&engine.initialization_profile&&<span className="indicator-mode">{engine.primary_mode==='choch_only'?'CHoCH-only':engine.primary_mode??'Reference'}</span>}
+          {engineId!=='off'&&<span className="indicator-message" title={error??(!engine?'Loading engine output':!engine.available?engine.reason:!engine.in_range?'Outside selected engine run coverage':engine.diagnostic_only?'Diagnostic output only — NOT SMC':'Reference candidate · parity pending')}>{error?'Engine request failed':!engine?'Loading engine…':!engine.available?engine.reason:!engine.in_range?'Outside run coverage':engine.diagnostic_only?'Diagnostic only · NOT SMC':'Reference candidate · parity pending'}</span>}
         </div>
-        {combined&&showLayers&&<div className="drawing-toolbar layers-panel" aria-label="Reference display options">
-          <button aria-pressed={weakStrong} onClick={()=>setWeakStrong(v=>!v)}>4H Weak / Strong</button>
-          <button aria-pressed={swings} onClick={()=>setSwings(v=>!v)}>4H HH / HL / LH / LL</button>
-          <button aria-pressed={candidates} onClick={()=>setCandidates(v=>!v)}>Candidate labels</button>
-          <button aria-pressed={showDashboard} onClick={()=>{setShowDashboard(v=>prefs.inspector&&inspectorTab==="state"?!v:true);setPrefs(p=>({...p,inspector:true}));setInspectorTab("state");setFocusChart(false);}}>State dashboard</button>
-          {engine?.available&&<><label>Display start (UTC) <input type="datetime-local" value={inputUtc(displayStart)} onChange={e=>{if(e.target.value){try{const t=parseUtc(e.target.value);if(t>=meta.first_ms&&t<=meta.cutoff_ms)setDisplayStartOverride(t);}catch{/* native field may be incomplete */}}}}/></label>
-            <button onClick={()=>setDisplayStartOverride(null)}>Reset display start</button></>}
-          {engine?.available&&!visual&&<span className="small muted">Visual index not built; showing basic overlays.</span>}
-        </div>}
         {choosingReplay&&<div className="replay-pick-banner">Choose a completed candle. Replay starts at its opening time, with that candle hidden. <button onClick={()=>{setChoosingReplay(false);setDateError('');}}>Cancel (Esc)</button></div>}
 
 
@@ -339,6 +327,15 @@ function Workspace({meta}: {meta: Metadata}) {
           : <div className="empty">{error ? <><p>{error}</p><button onClick={() => setRetry(n => n+1)}>Retry</button></>
             : page ? <p>No completed observed candle in this page. Return to latest or change cutoff.</p> : <p>Loading historical window…</p>}</div>}
         {edgeError && <div className="edge-notice" role="alert">{edgeError} <button onClick={()=>setEdgeError("")}>Clear error / scroll to retry</button></div>}
+        <div className="chart-navigation" aria-label="Chart navigation">
+          <button disabled={!ready||!first||!window?.earlier||edgeLoading} onClick={()=>first&&move('backward',first.open_time_ms)} title="Load earlier history">‹ Earlier</button>
+          <button disabled={!ready||!last||!window?.later||last.available_at_ms>=cutoff||edgeLoading} onClick={()=>last&&move('forward',last.open_time_ms)} title="Load later history">Later ›</button>
+          <span className="toolbar-separator"/>
+          <ToolButton icon="reset" label="Reset chart view" onClick={()=>setViewReset(n=>n+1)}/>
+          <button aria-pressed={follow&&!window?.later} onClick={()=>follow&&!window?.later?setFollow(false):followReplay()} title="Follow new bars; dragging away detaches the view">{follow&&!window?.later?'Following':'Follow replay'}</button>
+          <button onClick={()=>{setChoosingReplay(false);setHovered(null);setSelected(null);followReplay();}}>Latest at cutoff</button>
+          <span className="toolbar-spacer"/><span className="navigation-clock" title={"Displayed cutoff: "+utc(displayedCutoff)}>{replayOpen?"UTC":utc(displayedCutoff)}</span>
+        </div>
         <div className="chart-footer small"><span title={partial?'Developing candle · observed through '+utc(partial.observed_through_ms)+' · '+partial.row.observed_count+'/'+partial.elapsed_expected_count+' elapsed minutes · not engine input':undefined}>{page ? page.rows.length + ' loaded candles' + (edgeLoading ? ' · Loading history…' : '') : 'No active page'}{pending?' · Loading next frame…':''}{partial?' · Developing '+tf.toUpperCase()+' (not engine input)':''}</span>
           <span>{first && last ? utc(first.open_time_ms) + ' → ' + utc(last.open_time_ms) : ''}</span>
           <a href="https://www.tradingview.com/" target="_blank" rel="noreferrer">Charts by TradingView</a></div>
@@ -346,27 +343,58 @@ function Workspace({meta}: {meta: Metadata}) {
       {prefs.inspector&&!focusChart&&<div className="panel-resizer" role="separator" aria-label="Resize research inspector" aria-orientation="vertical" aria-valuemin={240} aria-valuemax={560} aria-valuenow={panelWidth} tabIndex={0} onPointerDown={resizeStart} onPointerMove={resizeMove} onPointerUp={()=>resize.current=null} onLostPointerCapture={()=>resize.current=null} onPointerCancel={()=>resize.current=null} onKeyDown={resizeKey}/>}
       {prefs.inspector && !focusChart && <Inspector row={row} annotation={annotation} meta={meta} partial={partial} engine={engine} engineError={error} showDashboard={showDashboard} tab={inspectorTab} onTab={setInspectorTab} onClose={()=>setPrefs(p=>({...p,inspector:false}))} onJump={manualGoTo}/>}
     </div>
-    {showRuns&&<ReferenceRuns initialProfile={engineId==='reference15-pine'?'pine_reference':'research_full_candidate'} onClose={()=>setShowRuns(false)} onApplied={p=>{setPlaying(false);setEngineId(p==='pine_reference'?'reference15-pine':'reference15-primary4');setDisplayStartOverride(null);setRunRevision(n=>n+1);}}/>}
-    <section className="replay">
-      <div className="replay-heading"><strong>Bar replay</strong><span className="tag">{displayedCutoff === meta.cutoff_ms ? 'Dataset end' : 'Replay cutoff'}</span><b>{utc(displayedCutoff)}</b><span className="replay-status" role="status">{error?'Load failed':pending?'Loading '+utc(cutoff):edgeLoading?'Loading history…':playing?'Playing':'Paused'}</span>{error&&<button title={error} onClick={()=>setRetry(n=>n+1)}>Retry frame</button>}</div>
-      <div className="replay-controls">
-        <button aria-pressed={choosingReplay} disabled={!ready||!page?.rows.length} onClick={()=>{setPlaying(false);setDateError("");setChoosingReplay(v=>!v);}}>⌖ Select bar</button>
-        <span className="toolbar-separator"/>
-        <button disabled={!ready||edgeLoading||cutoff<=meta.first_ms} onClick={()=>stepTo(stepReplay(cutoff,-1,meta,stepMinutes))}>‹ Step</button>
-        <button disabled={!ready||edgeLoading||cutoff>=meta.cutoff_ms} onClick={()=>stepTo(stepReplay(cutoff,1,meta,stepMinutes))}>Step ›</button>
-        <button aria-pressed={playing} disabled={(!playing&&(!ready||cutoff>=meta.cutoff_ms))||choosingReplay} onClick={()=>setPlaying(v=>!v)}>{playing ? 'Ⅱ Pause' : '▶ Play'}</button>
-        <label className="small">Step <select value={stepMinutes} onChange={e=>{setPlaying(false);setStepMinutes(Number(e.target.value) as 1|15|240);}}>
-          <option value={1}>1m</option><option value={15}>15m</option><option value={240}>4h</option>
-        </select></label>
-        <label className="small">Speed <select value={prefs.speed} onChange={e=>setPrefs(p=>({...p,speed:Number(e.target.value)}))}>
-          <option value={1}>1×</option><option value={2}>2×</option><option value={4}>4×</option>
-        </select></label>
-        <form onSubmit={jump}><label htmlFor="utc-date">Jump (UTC)</label><input id="utc-date" type="datetime-local" value={date} onChange={e => setDate(e.target.value)}/><button type="submit">Go</button></form>
-        {engine?.available && <button onClick={()=>manualGoTo(engine.start_ms)}>Engine start</button>}
-        <button onClick={() => manualGoTo(1714521600000)}>Reference start</button>
-        <button onClick={() => manualGoTo(meta.cutoff_ms)}>Dataset end</button>
+    {showLayers&&<WorkspaceDialog title="Chart settings" subtitle="Display preferences · no change to SMC calculations" onClose={()=>setShowLayers(false)}>
+      <div className="settings-layout">
+        <nav className="settings-nav" aria-label="Chart settings categories">
+          <button aria-pressed={settingsTab==='canvas'} onClick={()=>setSettingsTab('canvas')}>Canvas</button>
+          <button aria-pressed={settingsTab==='layers'} onClick={()=>setSettingsTab('layers')}>SMC visibility</button>
+        </nav>
+        <div className="settings-content">
+          {settingsTab==='canvas'?<>
+            <h3>Appearance</h3>
+            <label className="settings-row"><span>Color theme</span><select value={appearance.theme} onChange={e=>setAppearance(p=>({...p,theme:e.target.value==='light'?'light':'dark'}))}><option value="dark">Dark</option><option value="light">Light</option></select></label>
+            <label className="settings-row"><span>Chart grid</span><input type="checkbox" checked={appearance.grid} onChange={e=>setAppearance(p=>({...p,grid:e.target.checked}))}/></label>
+            <label className="settings-row"><span>Volume histogram</span><input type="checkbox" checked={prefs.volume} onChange={e=>setPrefs(p=>({...p,volume:e.target.checked}))}/></label>
+            <h3>Navigation</h3>
+            <label className="settings-row"><span>Default visible candles</span><select value={prefs.visible} onChange={e=>setPrefs(p=>({...p,visible:Number(e.target.value)}))}><option value={80}>80 · Close</option><option value={140}>140 · Standard</option><option value={250}>250 · Wide</option></select></label>
+            <label className="settings-row"><span>Developing candle</span><input type="checkbox" checked={showDeveloping} onChange={e=>{setPlaying(false);setShowDeveloping(e.target.checked);}}/></label>
+            <p className="muted small">Developing candles contain completed 1M observations only; they are not structural inputs.</p>
+          </>:<>
+            <h3>Structural events</h3>
+            <label className="settings-row"><span>15M BOS / CHoCH / Failed CHoCH</span><input type="checkbox" checked={overlay15} onChange={e=>setOverlay15(e.target.checked)}/></label>
+            <label className="settings-row"><span>4H BOS / CHoCH / Failed CHoCH</span><input type="checkbox" disabled={engineId==='reference15-history'||engineId==='reference15-candidate'} checked={overlay4h&&engineId!=='reference15-history'&&engineId!=='reference15-candidate'} onChange={e=>setOverlay4h(e.target.checked)}/></label>
+            {combined&&<><h3>Primary structure</h3>
+              <label className="settings-row"><span>Weak / Strong lines</span><input type="checkbox" checked={weakStrong} onChange={e=>setWeakStrong(e.target.checked)}/></label>
+              <label className="settings-row"><span>HH / HL / LH / LL labels</span><input type="checkbox" checked={swings} onChange={e=>setSwings(e.target.checked)}/></label>
+              <label className="settings-row"><span>Candidate / developing labels</span><input type="checkbox" checked={candidates} onChange={e=>setCandidates(e.target.checked)}/></label>
+              <label className="settings-row"><span>State dashboard</span><input type="checkbox" checked={showDashboard} onChange={e=>{setShowDashboard(e.target.checked);if(e.target.checked){setPrefs(p=>({...p,inspector:true}));setInspectorTab('state');setFocusChart(false);}}}/></label>
+              {engine?.available&&<><h3>Display range</h3><label className="settings-row"><span>Display start (UTC)</span><input type="datetime-local" value={inputUtc(displayStart)} onChange={e=>{if(e.target.value){try{const t=parseUtc(e.target.value);if(t>=meta.first_ms&&t<=meta.cutoff_ms)setDisplayStartOverride(t);}catch{/* incomplete native field */}}}}/></label><button onClick={()=>setDisplayStartOverride(null)}>Reset display start</button></>}
+              {engine?.available&&!visual&&<p className="muted small">Visual index not built; basic overlays remain available.</p>}
+            </>}
+          </>}
+        </div>
       </div>
-      {dateError && <p role="alert" className="error">{dateError}</p>}
+      <footer className="dialog-footer"><span className="muted small">Display changes apply immediately.</span><button className="primary-action" onClick={()=>setShowLayers(false)}>Done</button></footer>
+    </WorkspaceDialog>}
+    {showRuns&&<ReferenceRuns initialProfile={engineId==='reference15-pine'?'pine_reference':'research_full_candidate'} onClose={()=>setShowRuns(false)} onApplied={p=>{setPlaying(false);setEngineId(p==='pine_reference'?'reference15-pine':'reference15-primary4');setDisplayStartOverride(null);setRunRevision(n=>n+1);}}/>}
+    <section className="replay replay-dock" hidden={!replayOpen} aria-label="Bar replay">
+      <div className="replay-heading"><div className="replay-title"><UiIcon name="replay"/><strong>Bar Replay</strong></div><span className="tag">{displayedCutoff===meta.cutoff_ms?'Dataset end':'Historical cutoff'}</span><b>{utc(displayedCutoff)}</b><span className="replay-status" role="status">{error?'Load failed':pending?'Loading '+utc(cutoff):edgeLoading?'Loading history…':playing?'Playing':'Paused'}</span>{error&&<button title={error} onClick={()=>setRetry(n=>n+1)}>Retry frame</button>}<span className="toolbar-spacer"/><ToolButton icon="close" label="Close replay panel (pause)" onClick={toggleReplay}/></div>
+      <div className="replay-controls">
+        <div className="replay-group-controls"><ToolButton icon="target" label="Select bar" text pressed={choosingReplay} disabled={!ready||!page?.rows.length} onClick={()=>{setPlaying(false);setDateError('');setChoosingReplay(v=>!v);}}/></div>
+        <span className="toolbar-separator"/>
+        <div className="replay-group-controls">
+          <ToolButton icon="previous" label="Step backward" disabled={!ready||edgeLoading||cutoff<=meta.first_ms} onClick={()=>stepTo(stepReplay(cutoff,-1,meta,stepMinutes))}/>
+          <ToolButton icon={playing?'pause':'play'} label={playing?'Pause':'Play'} pressed={playing} disabled={(!playing&&(!ready||cutoff>=meta.cutoff_ms))||choosingReplay} onClick={()=>setPlaying(v=>!v)}/>
+          <ToolButton icon="next" label="Step forward" disabled={!ready||edgeLoading||cutoff>=meta.cutoff_ms} onClick={()=>stepTo(stepReplay(cutoff,1,meta,stepMinutes))}/>
+        </div>
+        <span className="toolbar-separator"/>
+        <label className="replay-field">Step <select aria-label="Replay step" value={stepMinutes} onChange={e=>{setPlaying(false);setStepMinutes(Number(e.target.value) as 1|15|240);}}>{([1,15,240] as const).map(n=><option key={n} value={n}>{formatReplayStep(n)}</option>)}</select></label>
+        <label className="replay-field">Speed <select aria-label="Replay speed" value={prefs.speed} onChange={e=>setPrefs(p=>({...p,speed:Number(e.target.value)}))}><option value={1}>1×</option><option value={2}>2×</option><option value={4}>4×</option></select></label>
+        <span className="toolbar-separator"/>
+        <form className="replay-jump" onSubmit={jump}><UiIcon name="calendar"/><label htmlFor="utc-date">Go to</label><input id="utc-date" aria-label="Jump to UTC date" type="datetime-local" value={date} onChange={e=>setDate(e.target.value)}/><button type="submit">Go</button></form>
+        <select aria-label="Replay date shortcuts" value="" onChange={e=>{const v=e.target.value;if(v==="engine"&&engine?.available)manualGoTo(engine.start_ms);else if(v==="reference")manualGoTo(1714521600000);else if(v==="end")manualGoTo(meta.cutoff_ms);}}><option value="">Jump to…</option>{engine?.available&&<option value="engine">Engine start</option>}<option value="reference">Reference start · May 2024</option><option value="end">Dataset end</option></select>
+      </div>
+      {dateError&&<p role="alert" className="error">{dateError}</p>}
       <details className="replay-help small muted"><summary>Replay & keyboard shortcuts</summary>Space: play/pause · [ / ]: step · Esc: cancel bar selection or focus. Drag/zoom while playing; Follow replay returns to the newest bar. Replay clock is independent of chart timeframe. Developing candles use completed 1M observations only; engine decisions remain on the 15M / completed 4H schedule.</details>
     </section>
   </main>;

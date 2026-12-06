@@ -1,6 +1,7 @@
 import {useEffect,useState} from 'react';
 import type {FormEvent} from 'react';
 import {utc} from './model';
+import {WorkspaceDialog} from './WorkspaceControls';
 
 type Profile='pine_reference'|'research_full_candidate';
 type Params=Record<string,number>;
@@ -78,14 +79,19 @@ export function ReferenceRuns({onClose,onApplied,initialProfile}:{onClose:()=>vo
          if(external)setPrimary(p=>({...p,[key]:n}));else setSettings(p=>({...p,[key]:n}));
          setSaved('');}}/></label>;
  }
- return <div className="run-modal"><section className="run-dialog" role="dialog" aria-label="Reference engine runs" aria-modal="true">
-   <div className="run-heading"><h2>V12.1.3 reference runs</h2><button disabled={busy} onClick={onClose}>Close</button></div>
-   <p className="muted">Same reference algorithm. Changing parameters creates a separately identified immutable candidate run. No training approval.</p>
+ return <WorkspaceDialog title="V12.1.3 settings / runs" subtitle="Original reference algorithm · immutable candidate runs" onClose={onClose} busy={busy} wide>
+   <div className="run-feedback">
    {error&&<p className="error" role="alert">{error}</p>}
    {message&&<p className="run-success">{message}</p>}
    {busy&&<p className="warning">Local run operation in progress. The previous selection remains active until successful publication. Keep this workspace open.</p>}
-   {!data?<p>Loading run inventory…</p>:<form onSubmit={(e:FormEvent)=>{e.preventDefault();void operation('build');}}>
-    <fieldset disabled={busy}>
+   </div>
+   {!data?<div className="settings-content"><p>Loading run inventory…</p></div>:<form className="engine-settings-form" onSubmit={(e:FormEvent)=>{e.preventDefault();void operation('build');}}>
+    <div className="settings-layout">
+      <nav className="settings-nav" aria-label="Engine settings sections">
+        {[["run-profile","Run selection"],["run-internal","15M / volatility"],["run-primary","4H Primary"]].map(([id,label])=><button key={id} type="button" onClick={()=>document.getElementById(id)?.scrollIntoView({block:'start'})}>{label}</button>)}
+      </nav>
+      <div className="settings-content"><fieldset disabled={busy}>
+     <section id="run-profile" className="engine-section"><h3>Initialization & saved runs</h3>
      <label>Initialization profile <select value={profile} onChange={e=>chooseProfile(e.target.value as Profile)}>
        <option value="research_full_candidate">{title('research_full_candidate')}</option>
        <option value="pine_reference">{title('pine_reference')}</option>
@@ -99,14 +105,14 @@ export function ReferenceRuns({onClose,onApplied,initialProfile}:{onClose:()=>vo
      <div className="run-actions"><button type="button" disabled={!saved} onClick={()=>void operation('select')}>Select saved run</button>
        <button type="button" onClick={()=>apply(undefined,data)}>Restore Pine defaults</button></div>
      {data.skipped>0&&<p className="muted small">{data.skipped} incompatible or invalid artifact(s) omitted.</p>}
-     <h3>Original 15M / volatility inputs</h3>
+     </section><section id="run-internal" className="engine-section"><h3>Original 15M / volatility inputs</h3>
      <div className="run-grid">{Object.entries(settings).map(([k,v])=>numberField(k,v,false))}</div>
      <p className="muted small">Tick is instrument metadata, not a Pine input. 10 cents = 0.10 USDT (provisional until verified).</p>
-     <h3>Original 4H inputs</h3>
+     </section><section id="run-primary" className="engine-section"><h3>Original 4H inputs</h3>
      <label><input type="checkbox" checked={primary.hybrid===true} onChange={e=>{setPrimary(p=>({...p,hybrid:e.target.checked}));setSaved('');}}/> Use volatility/evidence with 15M CHoCH</label>
      <div className="run-grid">{Object.entries(primary).filter(([k])=>k!=='hybrid').map(([k,v])=>numberField(k,Number(v),true))}</div>
-     <div className="run-actions"><button type="submit">Build and select run</button><span className="muted small">Build through the dataset end. Previous artifacts are retained.</span></div>
-    </fieldset>
+     </section></fieldset></div></div>
+     <footer className="dialog-footer"><span className="muted small">Build through dataset end. Previous artifacts are retained.</span><button type="button" disabled={busy} onClick={onClose}>Close</button><button className="primary-action" type="submit" disabled={busy}>{busy?'Working…':'Build and select run'}</button></footer>
    </form>}
- </section></div>;
+ </WorkspaceDialog>;
 }

@@ -1,5 +1,9 @@
 # Changelog
 
+## Workspace layout and settings
+- Grouped top toolbar, timeframe and engine menus, chart navigation strip, collapsible replay dock, categorized display settings and organized engine-run dialog. Native accessible controls; no changes to SMC, chart data, replay frame implementation or dependencies.
+- Three isolated layout tests passed; full target build and browser verification pending.
+
 ## Smooth replay workspace
 - Commit coherent validated display frames; retain safe previous cutoff while loading, incrementally update candles and volume, preserve panned viewport with explicit follow/detach, bounded history and edge loading during playback.
 - Resizable inspector and collision-aware structural label placement; backend, SMC rules and data identity untouched. Twelve helper tests passed; target browser/build pending.
