@@ -1,5 +1,9 @@
 # Changelog
 
+## Stage 1A inspection checkpoint
+- Target Mac verified 97 tests, reproducible V2 identity, 765 partition checks, both reference sets and local configuration.
+- Direct source review found 197 disputed minutes in five inactive runs. Freeze inspection data, preserve source flags; research acceptance remains open.
+
 ## Unreleased (Stage 1A batched v2 checkpoint)
 - Added versioned trade-aware OHLC and wick provenance, preserving v1 reproducibility and all coverage/activity fields.
 - Verified full raw logical aggregation for v1 and v2; v2 matched 42 original and 41 additional reference candles.

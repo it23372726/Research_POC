@@ -15,7 +15,8 @@ The published monthly archive bytes match the current checksums for 2023-11, 202
 From backend/:
 
 ```sh
-git -C .. pull --ff-only origin feature/data-pipeline
+git -C .. fetch origin
+git -C .. merge --ff-only origin/feature/data-pipeline
 uv sync --locked --python 3.12.16
 uv run --locked python -m unittest discover -s tests -v
 PYTHONPATH=src uv run --locked python -m research_poc.market_data.checkpoint \
@@ -40,3 +41,6 @@ PYTHONPATH=src uv run --locked python -m research_poc.storage.configured \
 ```
 
 This service verifies the configured evidence and dataset identities. It returns the same causal candle page plus separate inspection metadata with source_disagreement, unverified_source_window or not_flagged and has_trades. not_flagged does not mean independently verified. Annotations are retrospective source-quality metadata, not historical trading features. Disputed candles are visible for inspection; none are silently removed. The ordinary history service remains usable for explicit version selection. Future research runs require a separately approved source-quality and gap policy. This is not a completed chart or market engine.
+
+## Target result
+The Mac run at 1cff88b passed all 97 tests, matched the independent V2 fingerprint and both reference sets, and verified all 765 partitions. Local configuration was written. Source review found five differing runs (197 disputed minutes), 47 identical, zero failed. The checkpoint is approved for chart inspection only, with status pending_source_review. The report is retained locally. No changes to raw or canonical sources, and no research-grade approval.

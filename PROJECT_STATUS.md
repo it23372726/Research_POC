@@ -7,10 +7,10 @@ Stage 0 complete. Stage 1A authorized. Public repository, native macOS ARM64 tar
 - [x] 1A.2 Exact canonical candle contract.
 - [x] 1A.3 Source ingestion and coverage audit (target Mac verified).
 - [x] 1A.4 Canonical Parquet, manifest and fingerprint (target Mac verified).
-- [ ] 1A.5 Versioned UTC aggregation (v1 Mac verified; v2 full raw logical run verified, target Parquet pending).
-- [x] 1A.6 Bounded historical query service (v1 target Mac verified; v2 and configured inspection pending target).
-- [ ] 1A.7 Full validation (v2 geometry passes independently; unresolved archive/API source disagreements).
-- [ ] 1A.8 Final acceptance checkpoint (pending source review and target batch).
+- [x] 1A.5 Versioned UTC aggregation (v1 and v2 target Mac verified).
+- [x] 1A.6 Bounded historical queries (v1 and v2 reference queries verified; configured inspection unit-tested).
+- [x] 1A.7 Inspection geometry and integrity validation (research source-quality review remains open).
+- [x] 1A.8 Inspection-development acceptance checkpoint (not research-grade acceptance).
 
 ## Evidence
 
@@ -24,6 +24,8 @@ V2 active-trade price geometry with all-inactive observed-price fallback, keepin
 
 A single checkpoint command now builds and repeats v2, checks the independent fingerprint, verifies partitions and both reference sets, benchmarks queries, checks all contiguous zero-trade runs against direct REST and rechecks disputed complete 4h windows at 1m/15m/4h resolutions. Separate source-quality evidence and persistent local inspection configuration are written outside Git. Known disputed windows remain explicitly unresolved, even if later minute requests agree. Configured inspection returns retrospective quality annotations separately from candle data; not a research acceptance gate or engine input.
 
-## Next
+## Target Mac checkpoint at 1cff88b
+User-reported 97/97 tests passed; v2 fingerprint reproduced exactly; 85 canonical and 680 derived partitions verified; 42/42 original and 41/41 additional references matched (one overlapping sample). Persistent local configuration written. Status pending_source_review; geometry_checks_pass true, source_review_pass false. Report fingerprint 9fb00bd5a4044cb114d52bad84224007050048884f5d661239eb2dd2e2000dfd. Targeted direct review: 47/52 inactive runs identical, five different, no failed requests; 197 disputed minutes in five ranges. Five disputed 4h candidate windows: two remote_only_consistent, three neither_consistent. This is not whole-history independent source verification. Full detailed report remains local. No automatic repairs or source replacement.
 
-Run the 97-test suite and consolidated checkpoint from backend/ as described in docs/STAGE1A_CHECKPOINT.md. Review the one resulting local report and choose a defensible source-revision or quarantine policy; no automatic correction. Source discrepancies block final research-grade acceptance, but do not require rebuilding the canonical baseline to inspect the data. No chart, market engine, strategy or ML implementation yet.
+## Next
+Freeze these immutable identities for chart inspection, keeping provisional quality annotations visible. Develop Stage 1B on feature/chart-workspace. Unconditional research-grade acceptance remains blocked until a defensible source-quality/quarantine and gap policy is specified. Do not use retrospective annotations as historical model features. No strategy, reference engine or ML implementation authorized by this inspection checkpoint.
