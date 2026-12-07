@@ -91,3 +91,6 @@ User confirmed previous UI ran successfully; reported blinking/recentering and i
 
 ## Workspace chrome and settings organization
 User confirmed smooth replay worked. TradingView-inspired grouped toolbar/dropdowns, compact indicator status, bottom navigation, collapsible replay dock and separate chart/engine settings dialogs. Original calculations, replay frame/viewport implementations, request validators, run operations and dataset fingerprints preserved. Three new isolated layout helper tests passed, exact Git hashes verified; target 51 frontend tests and browser/build pending. See docs/WORKSPACE_LAYOUT.md. Reference parity/research acceptance pending.
+
+## Experimental SMC structure checkpoint
+User authorized new Python swing research separately from V12.1.3, prioritizing established SMC terminology and price relationships over fixed magnitude thresholds. Branch experiment/smc-structure: geometric three-candle hierarchy and separate close-confirmed variant, 13 isolated tests passed, local visual comparison report. Reference baseline retained, parity and source acceptance still open. See docs/SMC_SWING_STUDY.md. Mac real-data and browser verification pending. No BOS/CHoCH, protection, extraction, strategies or training in this experiment yet.

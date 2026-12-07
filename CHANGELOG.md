@@ -118,3 +118,6 @@
 
 ## 0.1.0 (bootstrap)
 - Initialized repository, architecture, policies and runtime pins.
+
+## Experimental swing research checkpoint
+- Add independent threshold-magnitude-free geometric nested swing study and close-confirmation variant, 13 isolated tests, and local read-only visual comparison report. Separate experimental branch; original engine untouched. Full Mac and real-data browser verification pending.

@@ -1,0 +1,107 @@
+"""Read-only swing comparison on the configured market history."""
+import argparse
+from dataclasses import asdict
+from datetime import datetime, timezone
+import json
+from pathlib import Path
+import tempfile
+
+from research_poc.engine.contracts import CompletedCandle, WIDTHS
+from research_poc.smc.swings import METHODS, VERSION, SwingStudy
+
+
+def collect(view, tf, start, end):
+    width = WIDTHS[tf]
+    if not 0 <= start < end <= view.store.cutoff or start % width or end % width:
+        raise ValueError("require aligned UTC range inside dataset")
+    if (end-start)//width > 1500:
+        raise ValueError("visual range exceeds 1500 slots; choose a shorter range")
+    detectors = [SwingStudy(tf, m) for m in METHODS]
+    events = {m: [] for m in METHODS}
+    rows = []
+    cursor = None
+    while True:
+        page = view.store.query(tf, start_ms=0, end_ms=end, as_of_ms=end,
+                                direction="forward", limit=5000, cursor_ms=cursor,
+                                include_incomplete=True)
+        for row in page["rows"]:
+            bar = CompletedCandle.from_row(tf, row)
+            if bar.available_at_ms > end:
+                raise ValueError("future candle")
+            for detector in detectors:
+                for event in detector.update(bar):
+                    if start <= event.origin_ms < end:
+                        events[event.method].append({**asdict(event), "label": event.label})
+            if start <= bar.open_ms < end:
+                rows.append(asdict(bar))
+        if not page["has_more"]:
+            break
+        nxt = page["next_cursor_ms"]
+        if nxt is None or (cursor is not None and nxt <= cursor):
+            raise ValueError("invalid page cursor")
+        cursor = nxt
+    return {"version": VERSION, "timeframe": tf, "start": start, "end": end, "width": width,
+            "canonical_fingerprint": view.store.canonical_key,
+            "derived_fingerprint": view.store.derived_key, "status": view.status,
+            "rows": rows, "events": events, "research_accepted": False}
+
+
+HTML = r'''<!doctype html><html lang="en"><meta charset="utf-8"><title>SMC swing study</title>
+<style>
+:root{color-scheme:dark}body{font:14px system-ui;background:#131722;color:#d1d4dc;margin:18px}h1{font-size:20px}button,select,input{font:inherit;background:#222735;color:inherit;border:1px solid #414858;border-radius:4px;padding:6px}label{display:inline-flex;align-items:center;gap:5px;margin:4px 8px 4px 0}header,section{padding:10px;border:1px solid #303746;border-radius:6px;margin-bottom:10px}svg{width:100%;height:70vh;min-height:300px}small,p{color:#a7afbf}#detail{min-height:1.5em;overflow-wrap:anywhere}input[type=range]{width:min(55vw,600px)}
+</style><h1>SMC swing study · geometric candidates</h1><p id="identity"></p><header>
+<label>Method <select id="method"><option value="three_bar">Three-candle hierarchy</option><option value="close_confirmed">Close-confirmed hierarchy</option></select></label>
+<label>Label <select id="rank"><option value="0">Highest available rank</option><option value="1">STH / STL</option><option value="2">ITH / ITL</option><option value="3">LTH / LTL</option></select></label>
+<label>Visible slots <select id="density"><option>100</option><option selected>250</option><option>500</option><option>1500</option></select></label>
+<label><input id="geometry" type="checkbox">HH / HL / LH / LL classification</label><br>
+<button id="prev">◀ Step</button> <button id="next">Step ▶</button> <label>Cutoff <input id="cutoff" type="range" min="0" step="1"></label> <strong id="time"></strong>
+</header><section><svg id="chart" viewBox="0 0 1200 640" role="img" aria-label="Historical candle and confirmed swing chart"></svg><p id="detail">Click a swing label to inspect origin and confirmation.</p></section>
+<p>Red high / green low labels identify swing geometry, not trend direction. Only confirmed labels available at the selected cutoff are drawn. This is a geometric subset of ICT hierarchy, not a BOS/CHoCH engine. Source quality provisional; retrospective flags are not feature inputs.</p>
+<script id="data" type="application/json">__DATA__</script><script>
+const d=JSON.parse(document.getElementById('data').textContent),$=id=>document.getElementById(id),svg=$('chart'),ns='http://www.w3.org/2000/svg';
+const utc=t=>new Date(t).toISOString().replace('T',' ').replace('.000Z',' UTC');
+$('identity').textContent=d.timeframe.toUpperCase()+' · '+d.status+' · dataset '+d.derived_fingerprint+' · inspection only';
+const n=(d.end-d.start)/d.width;$('cutoff').max=n;$('cutoff').value=n;
+function add(tag,attrs,txt){const e=document.createElementNS(ns,tag);for(const [k,v] of Object.entries(attrs))e.setAttribute(k,v);if(txt!==undefined)e.textContent=txt;svg.append(e);return e}
+function draw(){svg.replaceChildren();const cutoff=d.start+Number($('cutoff').value)*d.width,begin=Math.max(d.start,cutoff-Number($('density').value)*d.width);$('time').textContent=utc(cutoff);$('detail').textContent='Click a swing label to inspect origin and confirmation.';
+const rows=d.rows.filter(r=>r.open_ms>=begin&&r.available_at_ms<=cutoff);if(!rows.length){add('text',{x:20,y:30,fill:'#a7afbf'},'No completed candles');return}
+const lo=Math.min(...rows.map(r=>r.low_units)),hi=Math.max(...rows.map(r=>r.high_units)),pad=Math.max(1,(hi-lo)*.12),low=lo-pad,high=hi+pad;
+const span=Math.max(d.width,cutoff-begin),x=t=>24+(t-begin+d.width/2)/span*1080,y=p=>25+(high-p)/(high-low)*550,w=Math.max(.5,Math.min(12,1080*d.width/span*.72));
+for(let i=0;i<=5;i++){const p=low+(high-low)*i/5,Y=y(p);add('line',{x1:24,x2:1104,y1:Y,y2:Y,stroke:'#303746'});add('text',{x:1110,y:Y+4,fill:'#a7afbf','font-size':12},(p/100).toFixed(2))}
+for(let i=0;i<6;i++){const t=begin+span*i/6;add('text',{x:24+1080*i/6,y:608,fill:'#a7afbf','font-size':11},utc(t).slice(0,16))}
+for(const r of rows){const X=x(r.open_ms),color=!r.complete||r.trade_count===0?'#8894a6':r.close_units>=r.open_units?'#089981':'#f23645';add('line',{x1:X,x2:X,y1:y(r.high_units),y2:y(r.low_units),stroke:color});add('rect',{x:X-w/2,y:Math.min(y(r.open_units),y(r.close_units)),width:w,height:Math.max(1,Math.abs(y(r.close_units)-y(r.open_units))),fill:color})}
+const rank=Number($('rank').value),selected=new Map();for(const e of d.events[$('method').value]){if(e.available_at_ms>cutoff||e.origin_ms<begin||e.origin_ms>=cutoff||(rank&&e.rank!==rank))continue;const key=e.side+':'+e.origin_ms,old=selected.get(key);if(!old||old.rank<e.rank)selected.set(key,e)}
+for(const e of selected.values()){const X=x(e.origin_ms),Y=y(e.price_units),color=e.side==='high'?'#f23645':'#089981',dy=e.side==='high'?-10:15;add('circle',{cx:X,cy:Y,r:2.5,fill:color});const node=add('text',{x:X,y:Y+dy,fill:color,'font-size':e.rank===3?13:11,'font-weight':e.rank>1?650:400,'text-anchor':'middle',cursor:'pointer'},$('geometry').checked?e.classification:e.label);node.addEventListener('click',()=>{$('detail').textContent=e.label+' / '+e.classification+' · '+(e.price_units/100).toFixed(2)+' · bar '+utc(e.origin_ms)+' · source minute '+utc(e.source_minute_ms)+' · known '+utc(e.available_at_ms)+' · segment '+e.segment})}
+}
+for(const id of ['method','rank','density','geometry','cutoff'])$(id).addEventListener('input',draw);$('prev').onclick=()=>{$('cutoff').value=Math.max(0,Number($('cutoff').value)-1);draw()};$('next').onclick=()=>{$('cutoff').value=Math.min(n,Number($('cutoff').value)+1);draw()};draw();</script></html>'''
+
+
+def render(data):
+    return HTML.replace("__DATA__", json.dumps(data, separators=(",", ":"), allow_nan=False).replace("<", "\\u003c"))
+
+
+def utc_ms(value):
+    t = datetime.fromisoformat(value)
+    if t.tzinfo is None:
+        t = t.replace(tzinfo=timezone.utc)
+    if t.utcoffset().total_seconds() != 0:
+        raise ValueError("UTC timestamps only")
+    return int(t.timestamp()*1000)
+
+
+def main():
+    from research_poc.storage.configured import InspectionHistory
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--timeframe", choices=tuple(WIDTHS), default="15m")
+    p.add_argument("--start", required=True, help="UTC ISO date/time")
+    p.add_argument("--end", required=True, help="exclusive UTC endpoint")
+    a = p.parse_args()
+    data = collect(InspectionHistory(), a.timeframe, utc_ms(a.start), utc_ms(a.end))
+    with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", suffix=".html", prefix="smc-study-", delete=False) as f:
+        f.write(render(data))
+        path = Path(f.name)
+    print(path)
+
+
+if __name__ == "__main__":
+    main()

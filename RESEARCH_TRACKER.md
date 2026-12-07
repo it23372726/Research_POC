@@ -193,3 +193,12 @@ After dataset release: approved strategy-specific baselines, pooled/transfer bas
 5. Finalize approved analysed dataset, then strategy rules, execution simulation and trade datasets; build ML-ready dataset last.
 
 No strategy, new extraction module or ML work has been started. Do not interpret unchecked tasks as authorization to bypass the stage gates.
+
+## Revised experimental structure work (user-authorized)
+The user authorizes separate Python swing-engine experiments before full reference parity is closed. Preserve the original reference and its open acceptance gates. Use established Swing/Internal terminology; no custom Local/Major designation, no arbitrary magnitude thresholds by default. See [swing study](docs/SMC_SWING_STUDY.md).
+- [x] Add independent geometric swing hierarchy and close-confirmation candidate, exact timestamps and isolated tests.
+- [x] Add local visual comparison report (target execution pending).
+- [ ] Review real 15M/4H swings with user; evaluate candle-based valid-pullback detector and equality/ambiguity policies.
+- [ ] Integrate accepted swing candidate into existing chart workspace and formalize Internal/Swing relationship.
+- [ ] Specify and validate BOS/CHoCH, Strong/Weak protection and structural lifecycle before further extraction.
+- [ ] Full-history causal validation and accepted structural release. Source and parity limitations remain recorded.
