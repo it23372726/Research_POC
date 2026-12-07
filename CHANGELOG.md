@@ -124,3 +124,6 @@
 
 ## Experimental swing checkpoint 2
 - Add alternating candle-relationship swing candidate and v2 comparison study; raw hierarchy unchanged. 10 isolated tests passed; target verification pending. No changes to reference SMC or existing datasets.
+
+## Experimental swing checkpoint 3
+- Separate developing extreme from prior-candle reversal reference; add wick and close candidates, independent full-history diagnostic and swing_audit CLI, 14 new isolated tests. Preserve v2 and raw hierarchy. Visual report v3. No algorithm acceptance, existing engine/dataset changes or new dependencies.

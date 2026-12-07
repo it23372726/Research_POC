@@ -97,3 +97,6 @@ User authorized new Python swing research separately from V12.1.3, prioritizing 
 
 ## Experimental swing checkpoint 2
 User identified consecutive same-side geometric pivots. Added independent alternating anchor-wick pullback detector, immutable finalized H/L, exact HH/HL/LH/LL classification and v2 local comparison report with developing endpoint and gap-aware connected legs. 10 isolated tests passed, exact blobs checked. Original hierarchy and V12.1.3 retained. Visual acceptance, outside-bar policy and Internal/Swing scale mapping open; no BOS/CHoCH or protection yet. See docs/SMC_SWING_STUDY.md.
+
+## Experimental swing checkpoint 3
+Separate exact extreme from previous-candle reversal evidence, wick and close variants; retain prior candidates. Full independent raw reconstruction and audit (3,714,122 minutes; 247,609 15M and 15,476 4H buckets) passed event-integrity invariants. July 2021 empty region resolved in both new variants; event-frequency trade-off and outside ambiguity remain. Added repeatable swing_audit CLI and visual study v3. 14 new isolated tests and 10 prior pullback tests passed. Configured Mac suite and UI pending; no research acceptance. See docs/SMC_SWING_STUDY.md.

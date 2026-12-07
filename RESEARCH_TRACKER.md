@@ -207,3 +207,9 @@ The user authorizes separate Python swing-engine experiments before full referen
 - [x] Separate raw geometric pivots from selected alternating legs; add threshold-magnitude-free anchor-wick candidate and 10 regression tests.
 - [x] Add cutoff-aware developing swing, connected legs and confirmation provenance to local study.
 - [ ] Verify real-market 15M/4H output, missed pullbacks and outside-bar cases with user; define accepted swing qualification and scale mapping before BOS/CHoCH.
+
+### Large-candle lock and broad-history audit
+- [x] Reproduce extreme-candle lock on full history and introduce separate previous-wick/previous-close confirmation references; preserve exact leg geometry.
+- [x] Full reconstructed-history invariant checks, gap/frequency diagnostics, 14 regression tests, comparison report and repeatable audit command.
+- [ ] Verify configured-store audit and visually compare wick vs close on July 2021, other worst-gap windows and dense periods.
+- [ ] Agree on base swing qualification, internal/external structure hierarchy, inside/outside and ambiguous-order behavior before implementing BOS/CHoCH.

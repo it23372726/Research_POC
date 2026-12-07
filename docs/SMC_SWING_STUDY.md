@@ -43,3 +43,34 @@ Visual report v2 defaults to Alternating pullback swings, shows HH/HL/LH/LL, opt
 10 new isolated tests passed on Python 3.13.5 (minimal equivalent candle/swing contract excerpts); exact tested detector and test Git blobs verified. Tests include extension, retained lower high, genuine intervening pullback, equality, outside/inside candles, discontinuities, 4H clock, classification, mirror and prefix invariance over seeded random sequences, order checks. Expected full suite 190 based on prior baseline; actual configured-market and browser regression still requires Mac validation. No new dependencies.
 
 Repeat the original 15M/4H report commands and compare same windows. Review real pullbacks, excessive noise, long anchor-range suppression and outside-bar deferrals. Alternation alone does not establish correct SMC structure. No research acceptance or training release.
+
+## Checkpoint 3 — separating extreme and pullback reference (2026-12-08)
+
+User identified long empty structure after a large wick on the 4H July–August 2021 chart, and noisy small swings on 15M. Root cause: the v2 extreme candle's opposite wick is frozen until extension/reversal, so a very wide candle may block otherwise meaningful corrective moves. Retain v2 as a separate candidate. Add previous_wick and previous_close experiments: test against the immediately preceding completed candle's opposite wick, while preserving the actual active-leg extreme. Wick variant uses strict penetration; close variant requires strict close beyond the reference. No ATR, depth, duration or percentage threshold. Equality is not penetration; earliest equal extreme retained. Extending active extreme takes priority over opposing penetration (outside ambiguity flagged); no inferred same-bar path. Startup waits for one-sided extension. Gap/incomplete/zero-trade reset policy unchanged and provisional. Monotone queues retain true opposite extreme in all completed observations after the active origin, including ones preceding reversal qualification. When reversal qualifies, select the extreme of that suffix as the next developing endpoint and retain observations after it. Final event includes actual origin/source, reference candle, breached price, trigger and availability. One finalization per observation; prefix-safe. These are experimental candle-relationship rules, not complete SMC methodology. The previous candle rule can overselect inside-bar fluctuations; outside bars can still defer a valid turn, and the first orientation may omit early extrema. Neither variant alone establishes swing versus internal significance or resolves all market cases. Do not promote them to protected levels yet.
+
+### Independent raw-history diagnostic
+
+Reconstructed all 3,714,122 uploaded source minutes (all supplied source hashes matched) into 247,609 15M and 15,476 4H buckets, exact cents, UTC buckets, trade-aware geometry and earliest tied wick minute, independently using pandas. This was not a run against the installed Mac Parquet store or a verified fingerprint equality test; no raw/derived bytes changed. 247,576 and 15,475 usable rows respectively. Full scan evaluated all three alternating candidates and independent audit checks passed provenance, chronological ordering, strict break evidence, alternation, price geometry and classifications. Results:
+
+| Interval | Method | Events | Longest gap between confirmations | Max origin-to-availability | Outside deferrals |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 15M | extreme anchor | 64551 | 284.25 h | 282.75 h | 13849 |
+| 15M | previous wick | 84839 | 7.25 h | 3.25 h | 20117 |
+| 15M | previous close | 46541 | 10 h | 8 h | 15347 |
+| 4H | extreme anchor | 3503 | 912 h | 396 h | 841 |
+| 4H | previous wick | 5209 | 80 h | 64 h | 1393 |
+| 4H | previous close | 2533 | 196 h | 104 h | 990 |
+
+Earlier exploratory metric counted only boundaries before the next confirmation, giving gaps shorter by one bar; table uses actual inter-confirmation intervals. In [2021-07-26, 2021-08-13) UTC 4H origin range, counts 0 / 40 / 18. Both new methods retain 48168.60 high at 2021-07-26 00:00, known 12:00 that day (wick) / 00:00 next day (close). Longest v2 gaps: 15M 2023-08-17 20:00 to 2023-08-29 16:15; 4H 2021-12-03 20:00 to 2022-01-10 20:00. These diagnostics are not labels of invalid structure or proof that more events are better.
+
+### Review and reproduce
+
+Visual study v3 compares five methods. Previous wick default; previous close and v2 extreme-candle alternatives; two original raw hierarchy methods preserved. Candidate state and confirmation reference inspected at cutoff. Same CLI as before; regenerate HTML. From backend:
+```sh
+PYTHONPATH=src uv run --locked python -m research_poc.smc.swing_audit --timeframe both
+report=$(PYTHONPATH=src uv run --locked python -m research_poc.smc.study --timeframe 4h --start 2021-07-16 --end 2021-08-27)
+open "$report"
+```
+Audit validates all finalized events and emits histograms, counts, outside deferrals, max confirmation delay, longest ten intervals with prices and UTC boundaries, explicit startup/tail/gap segments. No automatic detector selection. 14 new isolated tests (11 detector + 3 audit), 10 prior pullback tests also passed on Python 3.13.5 against existing exact detector and equivalent contract excerpts. New files matched staged Git blobs; inline JS parsed successfully. Full Mac suite expected 204 tests, real configured-store audit/browser verification pending. Source acceptance still open. V12.1.3, prior candidates, datasets, dependencies and main workspace unchanged.
+
+Next: visual review on known sparse/dense periods, decide which rule provides appropriate base price-action legs, resolve inside/outside/plateau behavior and startup; develop explicit Internal vs Swing structural qualification so extra minor turns do not become external. No custom timeout/reset for long ranges, no BOS/CHoCH until this is accepted.
