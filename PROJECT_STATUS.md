@@ -94,3 +94,6 @@ User confirmed smooth replay worked. TradingView-inspired grouped toolbar/dropdo
 
 ## Experimental SMC structure checkpoint
 User authorized new Python swing research separately from V12.1.3, prioritizing established SMC terminology and price relationships over fixed magnitude thresholds. Branch experiment/smc-structure: geometric three-candle hierarchy and separate close-confirmed variant, 13 isolated tests passed, local visual comparison report. Reference baseline retained, parity and source acceptance still open. See docs/SMC_SWING_STUDY.md. Mac real-data and browser verification pending. No BOS/CHoCH, protection, extraction, strategies or training in this experiment yet.
+
+## Experimental swing checkpoint 2
+User identified consecutive same-side geometric pivots. Added independent alternating anchor-wick pullback detector, immutable finalized H/L, exact HH/HL/LH/LL classification and v2 local comparison report with developing endpoint and gap-aware connected legs. 10 isolated tests passed, exact blobs checked. Original hierarchy and V12.1.3 retained. Visual acceptance, outside-bar policy and Internal/Swing scale mapping open; no BOS/CHoCH or protection yet. See docs/SMC_SWING_STUDY.md.

@@ -202,3 +202,8 @@ The user authorizes separate Python swing-engine experiments before full referen
 - [ ] Integrate accepted swing candidate into existing chart workspace and formalize Internal/Swing relationship.
 - [ ] Specify and validate BOS/CHoCH, Strong/Weak protection and structural lifecycle before further extraction.
 - [ ] Full-history causal validation and accepted structural release. Source and parity limitations remain recorded.
+
+### Alternating swing experiment
+- [x] Separate raw geometric pivots from selected alternating legs; add threshold-magnitude-free anchor-wick candidate and 10 regression tests.
+- [x] Add cutoff-aware developing swing, connected legs and confirmation provenance to local study.
+- [ ] Verify real-market 15M/4H output, missed pullbacks and outside-bar cases with user; define accepted swing qualification and scale mapping before BOS/CHoCH.

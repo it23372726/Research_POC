@@ -121,3 +121,6 @@
 
 ## Experimental swing research checkpoint
 - Add independent threshold-magnitude-free geometric nested swing study and close-confirmation variant, 13 isolated tests, and local read-only visual comparison report. Separate experimental branch; original engine untouched. Full Mac and real-data browser verification pending.
+
+## Experimental swing checkpoint 2
+- Add alternating candle-relationship swing candidate and v2 comparison study; raw hierarchy unchanged. 10 isolated tests passed; target verification pending. No changes to reference SMC or existing datasets.
