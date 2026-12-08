@@ -77,3 +77,6 @@ Next: visual review on known sparse/dense periods, decide which rule provides ap
 
 ## Checkpoint 4 — PW edge-case review
 PW preferred by user; PC retained. See [Internal/Swing design and audit](SMC_INTERNAL_SWING_DESIGN.md) for full-history comparison, 1M crossing diagnostics, new CLI and outstanding decisions. Both detectors remain unchanged pending resolution policy.
+
+## Checkpoint 5 — optional minute-informed PW
+Checkpoint 4 Mac verification passed (216 tests, exact audit match). Add separate conservative minute-informed outside-bar candidate and report flag --minute-informed. Original PW stays default. See [design and results](SMC_INTERNAL_SWING_DESIGN.md#checkpoint-5--minute-informed-pw-candidate). 12 new isolated tests passed, full reconstructed-history audit passed, configured-store and visual acceptance pending.

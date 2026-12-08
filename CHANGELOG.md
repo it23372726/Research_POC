@@ -130,3 +130,6 @@
 
 ## Experimental swing checkpoint 4
 - Add read-only swing_review CLI, exact PW/PC overlap, 1M outside-bar evidence and 12 isolated tests. Document proposed continuous Internal/Swing architecture. No detector, reference, UI or dataset change.
+
+## Experimental swing checkpoint 5
+- Add separate minute-informed PW candidate for fully separated active outside-bar crossings, sequential read-only audit, 12 isolated tests and optional visual report flag. Independent full-history integrity verified; target integration and visual acceptance pending. No changes to original PW/PC, data or V12.1.3.

@@ -220,3 +220,9 @@ The user authorizes separate Python swing-engine experiments before full referen
 - [ ] Verify configured-store audit and inspect PC-only swings and reversal-first deferrals.
 - [ ] Specify separate minute-informed PW candidate and same-minute ambiguity policy; test before adoption.
 - [ ] Develop and visually validate continuous Internal Structure with distinct Swing Structure qualification and causal range association (see [design](docs/SMC_INTERNAL_SWING_DESIGN.md)).
+
+### Minute-informed swing candidate
+- [x] Verify checkpoint 4 on configured Mac (216 tests and exact audit reproduction).
+- [x] Implement independent conservative minute-informed PW, exact evidence timestamps, full reconstructed-history comparison, 12 regression tests, optional visual study.
+- [ ] Verify new candidate on configured Mac; inspect same-parent two-turn cases, baseline-only swings, ambiguity fallbacks and replay; decide whether to adopt it.
+- [ ] Develop continuous Internal Structure with close-confirmed eligible breaks, protected level provenance and distinct Swing context. Formalize structural rules before implementation; no new custom SMC terminology or arbitrary magnitude thresholds.

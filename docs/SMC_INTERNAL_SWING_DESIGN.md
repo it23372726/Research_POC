@@ -38,3 +38,43 @@ uv run --locked python -m unittest discover -s tests -v
 PYTHONPATH=src uv run --locked python -m research_poc.smc.swing_review --timeframe both
 ```
 Option --comparison-only skips the 1M scan. The full CLI reads bounded pages from configured V2 and canonical store; may perform many reads. Read-only JSON stdout, no dataset modification. 12 new isolated tests passed using exact existing relative detector and equivalent domain excerpts; two new file blob hashes verified before commit. Full Mac suite expected 216 tests, configured-store CLI not run here. Prior plateau/inside, startup and outside tests are complemented, not exhaustive. Next: inspect unmatched cases and design minute-informed alternative and hierarchy. Do not freeze the final detector prematurely or implement a custom timeout. No retrospective quality flags as model features, no FVG/liquidity/OB or strategies yet.
+
+## Checkpoint 5 — minute-informed PW candidate
+
+User's Mac checkpoint 4 passed all 216 tests and reproduced the independent PW/PC overlap and first-crossing audit exactly on the configured dataset. Canonical 4d985c1c093ead39be100f0931196495ee2c1e33f426bceb086380c62ed0d265, derived V2 8c713e899e1308bb3b58c9e1bcd665f1bceebaf9c6264c75039a41e8b203a511. Source status remains pending_source_review.
+
+New independent candidate in smc/minute_pw.py; baseline PW/PC untouched. Only active outside bars are eligible for an override. Require full 1M coverage, exact V2 trade-aware OHLC, wick-source and trade-count reconciliation, and strict separation of ALL traded-minute upper and lower crossings, not merely different first-crossing minutes. In an upward developing leg:
+- All upper crossings before all lower crossings: finalize the newly extended high, then track the actual low of the outside candle.
+- All lower crossings before all upper crossings: finalize the old high, select the actual lowest post-origin extreme up to the outside candle (including preceding suffix evidence), finalize that low against the old active high, then track the new high. Mirror for a downward leg.
+- Interleaved crossings, same-minute first crossings, incomplete or mismatched minutes, missing evidence, unresolved startup: retain ordinary PW policy. No tick path is invented. Equal extremes retain earliest source. This is an experimental parent-candle interpretation, not a standard SMC rule or proof that every added swing is valid.
+
+One parent candle can produce two finalized events, both available at its close. Order events by source minute and retain distinct side/price/origin/availability/crossing evidence. Never publish an intrabar decision. No modification of BOS/CHoCH, protection, data, reference engine or main workspace. No claim of exhaustive intrabar reconstruction. Ordinary bars retain baseline PW logic on the candidate's own state, so later differences can occur even outside override bars.
+
+Full independent raw-history reconstruction (same 3,714,122 source minutes and supplied hashes as checkpoint 4) and candidate audit:
+
+| TF | Rows | PW swings | Minute-PW swings | Shared exact geometry | PW-only | Minute-only |
+|---|---:|---:|---:|---:|---:|---:|
+| 15M | 247609 | 84839 | 105870 | 84471 | 368 | 21399 |
+| 4H | 15476 | 5209 | 6653 | 5166 | 43 | 1487 |
+
+| TF | Ordinary | Lower then upper | Upper then lower | Interleaved fallback | Same-minute fallback |
+|---|---:|---:|---:|---:|---:|
+| 15M | 227302 | 9070 | 8845 | 2223 | 169 |
+| 4H | 14071 | 543 | 629 | 230 | 3 |
+
+Counts are from the new candidate's own evolving state, not the baseline PW probe list. Ordinary includes startup/gap and all bars not requiring a minute override. No incomplete or mismatching active override probes in the independent run. Exact source minute/price provenance, parent-close availability, chronological source order, alternation and positive leg geometry passed across the reconstructed history. This does not establish SMC semantic correctness. Retained PW geometry 99.57%/99.17%; the minute candidate adds about 25%/28% swing count. Additional turns may be unwanted lower-timeframe detail.
+
+12 isolated new tests passed, as did 12 existing swing_review tests, on Python 3.13 with equivalent contract excerpts and existing detector/review code. Tests cover both crossing orders, same-minute/interleaved/missing/no evidence fallbacks, ordinary matching, discontinuity, cursor, prefix invariance, mirror symmetry and completed 4H confirmation. Both tested new file Git blob hashes verified. Visual study v4 has optional --minute-informed; original PW still selected by default. Inline JavaScript syntax checked, but Python study integration and actual browser on configured Mac not executed here. Same-parent marker connections can be vertical; inspect exact source and crossing minute via label. Original raw methods remain. No new dependencies.
+
+Reproduce from backend:
+
+```sh
+uv run --locked python -m unittest discover -s tests -v
+PYTHONPATH=src uv run --locked python -m research_poc.smc.minute_pw --timeframe both
+report=$(PYTHONPATH=src uv run --locked python -m research_poc.smc.study --timeframe 15m --start 2024-05-07 --end 2024-05-08 --minute-informed)
+open "$report"
+```
+
+Expected full test total 228 if prior 216 baseline unchanged. For 4H report use --timeframe 4h --start 2021-07-16 --end 2021-08-27 --minute-informed. Minute scans are sequential through the requested endpoint, not arbitrary per-bar fetches. Reports may require substantially more local reads than previous reports. Generated HTML remains inspection only. No retrospective quality annotations are model inputs.
+
+Next acceptance: compare ordinary and minute-informed PW on 15M and 4H, especially two finalized swings on one outside candle, missed baseline-only swings and replay boundaries. Choose base for continuous Internal Structure only after visual review. Preserve independent Swing context and do not equate detector sensitivity with structural significance. Then implement structural qualification and Internal BOS/CHoCH with genuine Strong/Weak lifecycle, keeping external Swing independent. No arbitrary magnitude threshold or elapsed-time reset introduced.

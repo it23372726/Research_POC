@@ -103,3 +103,6 @@ Separate exact extreme from previous-candle reversal evidence, wick and close va
 
 ## Experimental swing checkpoint 4
 User prefers previous-wick as base candidate, PC retained. Read-only full-history exact-match and minute first-crossing audit: 477 15M and 63 4H PC-only swings; 21,342 of 21,510 PW deferrals have distinct-minute first-crossing order, 168 same-minute. 12 isolated tests passed, full configured-store check pending. Proposed continuous Internal Structure with causal external range context; not implemented. See docs/SMC_INTERNAL_SWING_DESIGN.md.
+
+## Experimental swing checkpoint 5
+Checkpoint 4 Mac audit and all 216 tests passed. Added optional minute-informed PW for strictly separated traded-minute threshold crossings; ordinary, interleaved and ambiguous cases use baseline logic. Independent full-history candidate audit passed (105870 15M and 6653 4H finalized swings, 99.57%/99.17% baseline geometry retained). 12 new isolated tests passed. Visual study v4 optional flag; original PW remains default. No changes to existing engines or datasets. Configured Mac run, UI validation and candidate selection pending. See docs/SMC_INTERNAL_SWING_DESIGN.md.
