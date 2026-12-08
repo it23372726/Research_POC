@@ -151,3 +151,6 @@
 
 ## Hierarchy external checkpoint 11
 - Repair missing geometric hierarchy tail via actual ordered unranked intervening extrema; fix gap fixture timestamps. Add six hierarchy external structure selectors and candidate close-confirmed BOS/CHoCH and Strong/Weak lifecycle. Targeted diagnostic and 14 isolated core tests passed; configured full validation pending.
+
+## Experimental checkpoint 12
+- Add concurrent nested structural cycles, exact impulse Weak qualification and separate internal/outer chart overlays. Experimental; no acceptance or reference changes.

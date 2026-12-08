@@ -57,3 +57,6 @@ August–September 2026 and May 2024 on 15M. Compare actual reference
 ownership, qualification latency, exact extrema, and ages of both cycles.
 No source, research or Pine parity acceptance. This is an experiment, not
 a finalized definition of SMC.
+
+### Chart integration
+Fetch and fast-forward experiment/smc-structure, then run the existing dev script. Select Nested Cycles · PW or Minute PW; solid external, dashed internal. Chart Layers has independent cycle and timeframe toggles; raw swings and developing levels optional. The inspector records consumed/new cycle IDs and parent before close. Historical level lifetimes are not plotted.

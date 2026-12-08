@@ -124,3 +124,6 @@ User rejects oversized external v1 scale on website. Added six independent selec
 
 ## Hierarchy external checkpoint 11
 User visually approves hierarchy candidates for further investigation but identifies geometric IT missing tail. Mac checkpoint 10: 275/276 backend (gap fixture error), 56 frontend and build passed. Repaired fixture and selection lock with actual ordered unranked candle extreme fallback. 9 repaired hierarchy and 5 new external core tests pass in isolation; targeted Jan–Sep 2026 scan restores tail and checks new hierarchy-driven external breaks. Six new website modes, active protection and responsive qualified Weak supersession, original external v1 unchanged. Target full suite, MIPW/full history and visual acceptance pending. See docs/SMC_HIERARCHY_EXTERNAL.md.
+
+## Concurrent structural cycles checkpoint 12
+User rejects rank-only Weak supersession inside the active external range. New experimental PW/MIPW concurrent external/internal cycle candidate, immutable own boundaries, exact impulse and correction evidence, explicit reclaim and temporal ownership. Existing candidates retained. See docs/SMC_NESTED_CYCLES.md. Regression, configured full-history and browser acceptance remain to be verified. No research acceptance.

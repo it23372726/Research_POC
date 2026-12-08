@@ -94,14 +94,16 @@ def create_app(inspection=None):
 
     @lru_cache(maxsize=2)
     def external_index(engine_id):
-        if engine_id.startswith('hierarchy-'):
+        if engine_id.startswith('cycle-'):
+            from research_poc.smc.cycle_workspace import build
+        elif engine_id.startswith('hierarchy-'):
             from research_poc.smc.hierarchy_workspace import build
         else:
             from research_poc.smc.external_workspace import build
         return build(get_inspection(), engine_id)
 
     @app.get("/api/engine")
-    def engine(engine_id: Literal["diagnostic-range", "diagnostic-close", "reference15-candidate", "reference15-history", "reference15-primary4", "reference15-pine", "external-pw", "external-minute-pw", "hierarchy-geometric-it", "hierarchy-geometric-lt", "hierarchy-pw-it", "hierarchy-pw-lt", "hierarchy-minute-pw-it", "hierarchy-minute-pw-lt", "hierarchy-external-geometric-it", "hierarchy-external-geometric-lt", "hierarchy-external-pw-it", "hierarchy-external-pw-lt", "hierarchy-external-minute-pw-it", "hierarchy-external-minute-pw-lt"],
+    def engine(engine_id: Literal["diagnostic-range", "diagnostic-close", "reference15-candidate", "reference15-history", "reference15-primary4", "reference15-pine", "external-pw", "external-minute-pw", "hierarchy-geometric-it", "hierarchy-geometric-lt", "hierarchy-pw-it", "hierarchy-pw-lt", "hierarchy-minute-pw-it", "hierarchy-minute-pw-lt", "hierarchy-external-geometric-it", "hierarchy-external-geometric-lt", "hierarchy-external-pw-it", "hierarchy-external-pw-lt", "hierarchy-external-minute-pw-it", "hierarchy-external-minute-pw-lt", "cycle-pw", "cycle-minute-pw"],
                start_ms: int = Query(ge=0, le=MAX_SAFE_JS_INT),
                end_ms: int = Query(ge=0, le=MAX_SAFE_JS_INT),
                as_of_ms: int = Query(ge=0, le=MAX_SAFE_JS_INT),
@@ -110,7 +112,7 @@ def create_app(inspection=None):
             raise HTTPException(422, "Invalid overlay range.")
         view = get_inspection()
         try:
-            if engine_id in ("external-pw", "external-minute-pw") or engine_id.startswith("hierarchy-"):
+            if engine_id in ("external-pw", "external-minute-pw") or engine_id.startswith(("hierarchy-", "cycle-")):
                 # Serialize first builds; subsequent requests reuse the immutable index.
                 with external_lock:
                     index = external_index(engine_id)

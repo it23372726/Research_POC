@@ -3,7 +3,7 @@ import { extendWindow, startWindow, readPreferences, windowLimit } from './windo
 import {eligibleFrame,frameReady,advanceWindow,inspectorWidth} from './replayFrame';
 import type {Frame} from './replayFrame';
 import type { CandleWindow, Direction } from './window';
-import { checkedDeveloping, checkedEngine, enginePath, eventLineOrigin, isExternalEngine, isHierarchyEngine, isHierarchyBreakEngine } from './replay';
+import { checkedDeveloping, checkedEngine, enginePath, eventLineOrigin, isExternalEngine, isHierarchyEngine, isHierarchyBreakEngine, isCycleEngine } from './replay';
 import type { Developing, EngineId, EngineResult } from './replay';
 import {visibleDrawings} from './referenceVisuals';
 import {ReferenceRuns} from './ReferenceRuns';
@@ -66,7 +66,7 @@ function Inspector({row, annotation, meta, partial, engine, engineError, showDas
     <div className="section-title">Market engine</div>
     {engineError ? <p className="error">{engineError}</p> : !engine ? <p className="muted small">No engine selected.</p> :
       !engine.available ? <p className="muted small">{engine.reason}</p> :
-      <><p className="warning small">{engine.diagnostic_only ? "Diagnostic only · NOT SMC" : isHierarchyBreakEngine(engine.engine_id)?"Hierarchy Swing Structure · experimental · not accepted":isHierarchyEngine(engine.engine_id)?"Swing hierarchy · selection only · not accepted":isExternalEngine(engine.engine_id)?"Experimental Swing Structure · not accepted":((engine.engine_id==="reference15-primary4"||engine.engine_id==="reference15-pine")?"V12.1.3 15M + 4H Goal 1 candidate · parity not verified":"V12.1.3 15M candidate · parity not verified")}</p>
+      <><p className="warning small">{engine.diagnostic_only ? "Diagnostic only · NOT SMC" : isCycleEngine(engine.engine_id)?"Nested Cycles · experimental · not accepted":isHierarchyBreakEngine(engine.engine_id)?"Hierarchy Swing Structure · experimental · not accepted":isHierarchyEngine(engine.engine_id)?"Swing hierarchy · selection only · not accepted":isExternalEngine(engine.engine_id)?"Experimental Swing Structure · not accepted":((engine.engine_id==="reference15-primary4"||engine.engine_id==="reference15-pine")?"V12.1.3 15M + 4H Goal 1 candidate · parity not verified":"V12.1.3 15M candidate · parity not verified")}</p>
       <p className="small">{engine.engine_id}{engine.primary_mode ? " · "+engine.primary_mode : ""}{engine.initialization_profile ? " · "+engine.initialization_profile.replaceAll("_"," ") : ""}{engine.tick_units ? " · tick "+formatUnits(String(engine.tick_units),meta.price_scale) : ""}</p><code>{engine.run_fingerprint}</code>
       <p className="small muted">Coverage: {utc(engine.start_ms)} to {utc(engine.end_ms)}</p>
       {tab==="data"&&engine.settings&&<details><summary>Run settings (immutable)</summary><dl>{Object.entries({...engine.settings,...Object.fromEntries(Object.entries(engine.primary_settings??{}).map(([k,v])=>["4H "+k,v]))}).map(([k,v])=><div key={k}><dt>{k.replaceAll("_"," ")}</dt><dd>{String(v)}</dd></div>)}</dl>{engine.reference_source_sha256&&<><p className="small muted">Pine source hash</p><code>{engine.reference_source_sha256}</code></>}</details>}
@@ -74,10 +74,10 @@ function Inspector({row, annotation, meta, partial, engine, engineError, showDas
         {tab==="state"&&<>
         {engine.snapshot?.diagnostics.map((note,i)=><p key={i} className="small">{note}</p>)}
         <details><summary>Active levels ({engine.snapshot?.levels.length ?? 0})</summary>
-          {engine.snapshot?.levels.map(l=><div key={l.level_id} className="engine-detail"><b>{l.timeframe} · {l.role}</b><div>{formatUnits(l.price_units,meta.price_scale)}</div><div>Origin: {utc(l.origin_ms)}</div>{l.source_minute_ms!=null&&<div>Source minute: {utc(l.source_minute_ms)}</div>}{l.provenance&&<div>Provenance: {l.provenance}</div>}<div>Qualified: {utc(l.qualified_at_ms)}</div></div>)}
+          {engine.snapshot?.levels.map(l=><div key={l.level_id} className="engine-detail"><b>{l.timeframe} · {l.cycle_scope?l.cycle_scope+' · ':''}{l.role}</b>{l.cycle_id&&<div>Cycle: {l.cycle_id}</div>}{l.parent_cycle_id&&<div>Parent: {l.parent_cycle_id}</div>}<div>{formatUnits(l.price_units,meta.price_scale)}</div><div>Origin: {utc(l.origin_ms)}</div>{l.source_minute_ms!=null&&<div>Source minute: {utc(l.source_minute_ms)}</div>}{l.provenance&&<div>Provenance: {l.provenance}</div>}<div>Qualified: {utc(l.qualified_at_ms)}</div></div>)}
         </details></>}
         {tab==="events"&&<details open><summary>Events in window ({engine.events.length})</summary>
-          {engine.events.slice(-100).reverse().map(e=><div key={e.event_id} className="engine-detail"><b>{e.timeframe} · {e.kind}</b><div>{formatUnits(e.level_price_units,meta.price_scale)}</div><div>Origin: {utc(e.origin_ms)}</div>{e.source_minute_ms!=null&&<div>Source minute: {utc(e.source_minute_ms)}</div>}{e.provenance&&<div>Provenance: {e.provenance}</div>}<div>Qualified: {utc(e.qualified_at_ms)}</div><div>Line start: {utc(eventLineOrigin(e))}</div><div>Trigger open: {utc(e.trigger_open_ms)}</div><div>Confirmed: {utc(e.confirmed_at_ms)}</div>{e.promoted&&<div>Promoted {e.promoted.role}: {formatUnits(e.promoted.price_units,meta.price_scale)} · {utc(e.promoted.origin_ms)}</div>}{e.transition_anchor_ms!=null&&<div>Transition trigger: {utc(e.transition_anchor_ms)}</div>}<div>{e.reason}</div><button className="event-jump" onClick={()=>onJump(e.confirmed_at_ms)}>Go to confirmation</button></div>)}
+          {engine.events.slice(-100).reverse().map(e=><div key={e.event_id} className="engine-detail"><b>{e.timeframe} · {e.cycle_scope?e.cycle_scope+' · ':''}{e.kind}</b>{e.next_cycle_id&&<div>New cycle: {e.next_cycle_id}</div>}{e.closed_cycle_id&&<div>Consumed cycle: {e.closed_cycle_id}</div>}{e.cycle_scope==='internal'&&<div>Parent before close: {e.parent_cycle_id??'unresolved'}</div>}<div>{formatUnits(e.level_price_units,meta.price_scale)}</div><div>Origin: {utc(e.origin_ms)}</div>{e.source_minute_ms!=null&&<div>Source minute: {utc(e.source_minute_ms)}</div>}{e.provenance&&<div>Provenance: {e.provenance}</div>}<div>Qualified: {utc(e.qualified_at_ms)}</div><div>Line start: {utc(eventLineOrigin(e))}</div><div>Trigger open: {utc(e.trigger_open_ms)}</div><div>Confirmed: {utc(e.confirmed_at_ms)}</div>{e.promoted&&<div>Promoted {e.promoted.role}: {formatUnits(e.promoted.price_units,meta.price_scale)} · {utc(e.promoted.origin_ms)}</div>}{e.transition_anchor_ms!=null&&<div>Transition trigger: {utc(e.transition_anchor_ms)}</div>}<div>{e.reason}</div><button className="event-jump" onClick={()=>onJump(e.confirmed_at_ms)}>Go to confirmation</button></div>)}
           {engine.events.length>100 && <p className="small muted">Latest 100 listed; chart receives all eligible events.</p>}
         </details>}
       </>}</>}
@@ -119,6 +119,8 @@ function Workspace({meta}: {meta: Metadata}) {
   const [runRevision,setRunRevision]=useState(0);
   const [displayStartOverride,setDisplayStartOverride]=useState<number|null>(null);
   const [weakStrong,setWeakStrong]=useState(true);
+  const [cycleOuter,setCycleOuter]=useState(true);
+  const [cycleInner,setCycleInner]=useState(true);
   const [swings,setSwings]=useState(true);
   const [candidates,setCandidates]=useState(true);
   const [showDashboard,setShowDashboard]=useState(true);
@@ -138,6 +140,7 @@ function Workspace({meta}: {meta: Metadata}) {
   useEffect(()=>{try{localStorage.setItem('research-poc-panel-width',String(panelWidth));}catch{/* optional */}},[panelWidth]);
   const path=queryPath(tf,cutoff,pos);
   const external=isExternalEngine(engineId);
+  const cycles=isCycleEngine(engineId);
   const hierarchy=isHierarchyEngine(engineId);
   const hierarchyBreaks=isHierarchyBreakEngine(engineId);
   const combined=engineId==='reference15-primary4'||engineId==='reference15-pine';
@@ -221,8 +224,9 @@ function Workspace({meta}: {meta: Metadata}) {
   const enabled = useCallback((tf:string)=>tf==='15m'?overlay15:overlay4h,[overlay15,overlay4h]);
   const displayStart=combined?(displayStartOverride??(engine?.available?engine.start_ms:0)):0;
   const visual=engine?.available?engine.reference_visuals:null;
-  const events=useMemo(()=>engine?.available&&engine.in_range?engine.events.filter(e=>enabled(e.timeframe)&&e.confirmed_at_ms>=displayStart):[],[engine,enabled,displayStart]);
-  const levels=useMemo(()=>engine?.available&&engine.in_range&&!visual?(engine.snapshot?.levels??[]).filter(l=>enabled(l.timeframe)&&(!external||(l.role.startsWith('Developing')?candidates:weakStrong))):[],[engine,visual,enabled,external,candidates,weakStrong]);
+  const cycleEnabled=(scope?:string)=>!cycles||(scope==='external'?cycleOuter:scope==='internal'?cycleInner:true);
+  const events=useMemo(()=>engine?.available&&engine.in_range?engine.events.filter(e=>enabled(e.timeframe)&&cycleEnabled(e.cycle_scope)&&e.confirmed_at_ms>=displayStart):[],[engine,enabled,displayStart,cycles,cycleOuter,cycleInner]);
+  const levels=useMemo(()=>engine?.available&&engine.in_range&&!visual?(engine.snapshot?.levels??[]).filter(l=>enabled(l.timeframe)&&cycleEnabled(l.cycle_scope)&&(!external||(l.role.startsWith('Developing')?candidates:weakStrong))):[],[engine,visual,enabled,external,candidates,weakStrong,cycles,cycleOuter,cycleInner]);
   const drawings=useMemo(()=>{
     if(hierarchy){
       if(!engine?.available||!engine.in_range)return [];
@@ -381,7 +385,8 @@ function Workspace({meta}: {meta: Metadata}) {
               <label className="settings-row"><span>Ranked ITH/ITL or LTH/LTL observations</span><input type="checkbox" checked={swings} onChange={e=>setSwings(e.target.checked)}/></label>
               <p className="muted small">Selected points may include a lower-rank intervening turn. Selection-only modes omit protection and breaks; Swing Structure modes show experimental BOS/CHoCH and Strong/Weak.</p>
             </>}
-            {external&&!hierarchy&&<><h3>Experimental Swing Structure</h3>
+            {external&&!hierarchy&&<><h3>{cycles?'Nested Cycles':'Experimental Swing Structure'}</h3>
+               {cycles&&<><label className="settings-row"><span>External cycle (solid)</span><input type="checkbox" checked={cycleOuter} onChange={e=>setCycleOuter(e.target.checked)}/></label><label className="settings-row"><span>Internal cycle (dashed)</span><input type="checkbox" checked={cycleInner} onChange={e=>setCycleInner(e.target.checked)}/></label></>}
               <label className="settings-row"><span>Weak / Strong lines</span><input type="checkbox" checked={weakStrong} onChange={e=>setWeakStrong(e.target.checked)}/></label>
               <label className="settings-row"><span>Raw HH / HL / LH / LL labels</span><input type="checkbox" checked={swings} onChange={e=>setSwings(e.target.checked)}/></label>
               <label className="settings-row"><span>Developing extreme</span><input type="checkbox" checked={candidates} onChange={e=>setCandidates(e.target.checked)}/></label>

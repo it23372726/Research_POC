@@ -56,9 +56,9 @@ export class EngineOverlay implements ISeriesPrimitive {
           const resolvedEnd=external?e.confirmed_at_ms-1:diagnostic?e.confirmed_at_ms-1:e.confirmed_at_ms;
           c.lineWidth=diagnostic?1.5:e.timeframe==='4h'?2:1;
           draw(Math.max(this.displayStart,eventLineOrigin(e)),resolvedEnd,e.level_price_units,
-            e.timeframe.toUpperCase()+(external&&e.kind==='initial_break'?' Init':diagnostic?' D '+e.direction:' '+e.kind),
-            external?(e.kind==='initial_break'?'#8799ad':e.direction==='above'?'#089981':'#f23645'):e.kind==='Failed CHoCH'?'#e69b2d':e.direction==='above'?'#14a06e':'#dc414b',
-            external?[]:e.kind==='CHoCH'?[5,4]:e.kind==='Failed CHoCH'?[2,3]:[],false,
+            e.timeframe.toUpperCase()+(external&&e.kind==='initial_break'?(e.cycle_scope==='internal'?' iInit':' Init'):diagnostic?' D '+e.direction:' '+(e.cycle_scope==='internal'?'i':'')+e.kind),
+            external?(e.kind==='initial_break'?'#8799ad':e.kind==='Failed CHoCH'?'#e69b2d':e.direction==='above'?'#089981':'#f23645'):e.kind==='Failed CHoCH'?'#e69b2d':e.direction==='above'?'#14a06e':'#dc414b',
+            external?(e.cycle_scope==='internal'?[4,3]:[]):e.kind==='CHoCH'?[5,4]:e.kind==='Failed CHoCH'?[2,3]:[],false,
             e.timeframe==='15m'&&e.kind==='Failed CHoCH'?e.direction==='above':e.direction==='below',!diagnostic);
         }
         // The selected hierarchy path is separate from raw rank observations.
@@ -92,8 +92,8 @@ export class EngineOverlay implements ISeriesPrimitive {
           if(l.provenance?.startsWith('external_')){
             const developing=l.role.startsWith('Developing');
             c.lineWidth=l.timeframe==='4h'?2:1.4;
-            draw(l.source_minute_ms??l.origin_ms,this.times.at(-1)!,l.price_units,l.timeframe.toUpperCase()+' '+l.role,
-              developing?'#8799ad':l.provenance.endsWith('_bullish')?'#089981':'#f23645',developing?[2,4]:[],true,l.role.endsWith('Low'));
+            draw(l.source_minute_ms??l.origin_ms,this.times.at(-1)!,l.price_units,l.timeframe.toUpperCase()+' '+(l.cycle_scope==='internal'?'i':'')+l.role,
+              developing?'#8799ad':l.provenance.endsWith('_bullish')?'#089981':'#f23645',developing?[2,4]:l.cycle_scope==='internal'?[4,3]:[],true,l.role.endsWith('Low'));
             continue;
           }
           draw(l.origin_ms,this.times.at(-1)!,l.price_units,

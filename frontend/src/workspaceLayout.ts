@@ -8,6 +8,9 @@ export const intervalGroups:readonly {label:string;items:readonly Interval[]}[]=
 ];
 export const favoriteIntervals:readonly Interval[]=['1m','5m','15m','1h','4h','1d'];
 export const engineGroups:readonly {label:string;items:readonly {value:EngineId|'off';label:string;short:string}[]}[]=[
+  {label:'Nested Cycles · experimental',items:[
+    {value:'cycle-pw',label:'Nested Cycles · PW (15M + 4H)',short:'Nested Cycles · PW'},
+    {value:'cycle-minute-pw',label:'Nested Cycles · Minute PW (15M + 4H)',short:'Nested Cycles · Minute PW'}]},
   {label:'Hierarchy Swing Structure · experimental',items:[
     {value:'hierarchy-external-geometric-it',label:'Geometric · Intermediate · Swing Structure (15M + 4H)',short:'Geometric · Intermediate · Swing'},
     {value:'hierarchy-external-geometric-lt',label:'Geometric · Long-term · Swing Structure (15M + 4H)',short:'Geometric · Long-term · Swing'},

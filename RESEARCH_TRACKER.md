@@ -262,3 +262,8 @@ The user authorizes separate Python swing-engine experiments before full referen
 - [x] Implement separate hierarchy external candidate and website modes, 5 new core tests and targeted diagnostic.
 - [ ] Verify 282 backend / 58 frontend expected tests, build, full-history geometric/PW/MIPW and visual external semantics. Review prospective target supersession, remaining long protection ranges and delay.
 - [ ] Accept external structure before Internal Structure; source acceptance still pending.
+
+### Concurrent structural cycles checkpoint 12
+- [x] Implement separate concurrent cycle candidate with fixed external Weak, internal ownership and replay projection; retain previous engines.
+- [ ] Verify synthetic tests, full Mac suites/build, both full-history audits and known chart periods. Inspect qualification delay, protection, child/parent lifecycle and long internal ranges.
+- [ ] Decide if further persistent scale / explicit primary-context promotion needed. No silent promotion or downstream release.
