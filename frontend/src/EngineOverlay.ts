@@ -49,34 +49,44 @@ export class EngineOverlay implements ISeriesPrimitive {
         for(const e of this.events){
           if(e.kind==='Bootstrap Resolve'||e.kind==='Priming Reset')continue;
           const diagnostic=e.kind.startsWith('diagnostic_');
+          const external=e.provenance==='external_swing';
           // Reference confirmation is the exclusive close boundary; project
           // an endpoint beyond the loaded page to its next logical slot.
           // This does not create any future price observation.
-          const resolvedEnd=diagnostic?e.confirmed_at_ms-1:e.confirmed_at_ms;
+          const resolvedEnd=external?e.confirmed_at_ms-1:diagnostic?e.confirmed_at_ms-1:e.confirmed_at_ms;
           c.lineWidth=diagnostic?1.5:e.timeframe==='4h'?2:1;
           draw(Math.max(this.displayStart,eventLineOrigin(e)),resolvedEnd,e.level_price_units,
-            e.timeframe.toUpperCase()+(diagnostic?' D '+e.direction:' '+e.kind),
-            e.kind==='Failed CHoCH'?'#e69b2d':e.direction==='above'?'#14a06e':'#dc414b',
-            e.kind==='CHoCH'?[5,4]:e.kind==='Failed CHoCH'?[2,3]:[],false,
+            e.timeframe.toUpperCase()+(external&&e.kind==='initial_break'?' Init':diagnostic?' D '+e.direction:' '+e.kind),
+            external?(e.kind==='initial_break'?'#8799ad':e.direction==='above'?'#089981':'#f23645'):e.kind==='Failed CHoCH'?'#e69b2d':e.direction==='above'?'#14a06e':'#dc414b',
+            external?[]:e.kind==='CHoCH'?[5,4]:e.kind==='Failed CHoCH'?[2,3]:[],false,
             e.timeframe==='15m'&&e.kind==='Failed CHoCH'?e.direction==='above':e.direction==='below',!diagnostic);
         }
         for(const v of this.drawings){
-          const color=v.role==='strong'?'#2da55a':v.role==='weak'?'#dc505a':'#e69b2d';
+          const color=v.provenance==='external_raw'?(v.side===1?'#f23645':'#089981'):v.role==='strong'?'#2da55a':v.role==='weak'?'#dc505a':'#e69b2d';
           if(v.kind==='line'&&v.end_ms!==null){
             c.lineWidth=v.role==='strong'?2:1;
             draw(v.origin_ms,v.end_ms,v.price_units,v.active?v.label:'',color,
               v.role==='strong'?[]:[5,4],true,v.side===-1);
           }else{
-            const a=x(v.origin_ms),y=this.series.priceToCoordinate(Number(v.price_units)/10**this.scale);
+            const a=x(v.provenance==='external_raw'&&'source_minute_ms' in v&&typeof v.source_minute_ms==='number'?v.source_minute_ms:v.origin_ms),y=this.series.priceToCoordinate(Number(v.price_units)/10**this.scale);
             if(a===null||a<0||a>mediaSize.width||y===null)continue;
             queue(a,y+(v.side===1?-8:15),v.label,color,v.side===-1,false,false,3);
           }
         }
         c.lineWidth=1.5;
-        for(const l of this.levels)draw(l.origin_ms,this.times.at(-1)!,l.price_units,
+        for(const l of this.levels){
+          if(l.provenance?.startsWith('external_')){
+            const developing=l.role.startsWith('Developing');
+            c.lineWidth=l.timeframe==='4h'?2:1.4;
+            draw(l.source_minute_ms??l.origin_ms,this.times.at(-1)!,l.price_units,l.timeframe.toUpperCase()+' '+l.role,
+              developing?'#8799ad':l.provenance.endsWith('_bullish')?'#089981':'#f23645',developing?[2,4]:[],true,l.role.endsWith('Low'));
+            continue;
+          }
+          draw(l.origin_ms,this.times.at(-1)!,l.price_units,
           l.timeframe.toUpperCase()+(l.provenance?' ':' D ')+l.role,
           l.provenance==='weak'||l.provenance==='qualified_pullback_weak'?'#e36b76':l.provenance==='bos_strong'?'#34bfa3':l.provenance==='failed_choch_reclaim'?'#f2ad58':'#8ab9f4',
           l.provenance==='bos_strong'?[]:[5,4]);
+        }
         c.setLineDash([]);c.textAlign='left';
         for(const l of labels.sort((a,b)=>a.priority-b.priority)){
           const w=Math.ceil(c.measureText(l.text).width)+10,h=15;

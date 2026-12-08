@@ -31,3 +31,6 @@ For 15M use --timeframe 15m --start 2024-05-01 --end 2024-05-08. Omit --minute-i
 Eight new isolated synthetic tests pass against equivalent existing domain excerpts and fixture swing arrivals. Exact engine and test Git blob hashes match locally tested files; shared chart substitutions and resulting browser JavaScript syntax checked. Full configured-store engine/audit/report and Mac tests not yet run; expected 257 tests based on confirmed previous 249. No independently measured new full-history statistics at this checkpoint. The audit checks close evidence, boundary consumption, protection extrema and no hidden bias changes; it has not been executed on full history yet. Source status remains pending_source_review. No research acceptance.
 
 Next: start with external-only 4H visual validation, then 15M. Compare PW and minute-PW on identical ranges. After an accepted external policy, classify Internal Structure continuously relative to causally available external context; do not restart or erase internal history just because external context changes. No downstream extraction until accepted.
+
+## Main POC integration — checkpoint 9
+Both candidates are available as separate experimental main-workspace engine selections. Standalone reports retained. See [Swing workspace](SMC_SWING_WORKSPACE.md) for use and limitations. External candidate semantics unchanged.

@@ -115,3 +115,6 @@ User rejected v1 visual coverage and repeated same-direction CHoCH labels. Repro
 
 ## External-first structure checkpoint 8
 Mac checkpoint 7: 249 tests and exact responsive audit reproduction; user rejects v2 semantic output and changes order to external-first. Added independent Swing Structure candidate (PW default, optional minute-PW), close-confirmed corrective qualification, frozen Weak, provenance-based protection and explicit CHoCH transition. 8 isolated engine tests passed, exact tested blobs and chart JS checked. New full-history/configured audit and visual review pending. Previous Internal v1/v2 remain unaccepted comparison candidates. See docs/SMC_SWING_STRUCTURE_V1.md.
+
+## External Swing Structure website checkpoint 9
+User requests main POC full-history inspection. Added experimental PW/minute-PW engine selectors, read-only cached external index, 15M/4H overlays and causal state/event projection, original reports retained. Six new isolated projection tests and eight prior engine tests passed; API/frontend tests added, target suite and browser pending. No external semantic or dataset changes. See docs/SMC_SWING_WORKSPACE.md.

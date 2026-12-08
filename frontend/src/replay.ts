@@ -1,10 +1,12 @@
 import type {Annotation, Candle, Interval, Metadata} from './model';
 import {checkVisuals} from './referenceVisuals.ts';
-import type {ReferenceVisuals} from './referenceVisuals';
+import type {ReferenceVisuals, VisualDrawing} from './referenceVisuals';
 
 export type Developing = {row:Candle; observed_through_ms:number; elapsed_expected_count:number;
   prefix_complete:boolean; annotation:Annotation};
-export type EngineId = 'diagnostic-range' | 'diagnostic-close' | 'reference15-candidate' | 'reference15-history' | 'reference15-primary4' | 'reference15-pine';
+export type EngineId = 'diagnostic-range' | 'diagnostic-close' | 'reference15-candidate' | 'reference15-history' | 'reference15-primary4' | 'reference15-pine' | 'external-pw' | 'external-minute-pw';
+export const isExternalEngine=(id:EngineId|'off')=>id==='external-pw'||id==='external-minute-pw';
+export type ExternalSwingDrawing=VisualDrawing & {timeframe:'15m'|'4h';source_minute_ms:number};
 export type StructuralEvent = {event_id:string; kind:string; timeframe:'15m'|'4h'; direction:'above'|'below';
   level_price_units:string; origin_ms:number; qualified_at_ms:number; confirmed_at_ms:number;
   trigger_open_ms:number; reason:string; source_minute_ms?:number|null; geometry?:string; provenance?:string;
@@ -16,7 +18,7 @@ export type Snapshot = {at_ms:number; decision_state:string; context_state:strin
 export type EngineResult = {available:false; reason:string} | {available:true; in_range:boolean;
   diagnostic_only:boolean; reference_parity_verified?:boolean; research_accepted?:boolean; tick_units?:number; initialization_profile?:string; primary_mode?:string; settings?:Record<string,number>; primary_settings?:Record<string,number|boolean>; reference_source_sha256?:string; engine_id:EngineId; run_fingerprint:string; start_ms:number; end_ms:number;
   as_of_ms:number; canonical_fingerprint:string; derived_fingerprint:string; quality_fingerprint:string|null;
-  snapshot:Snapshot|null; events:StructuralEvent[]; reference_visuals?:ReferenceVisuals|null};
+  snapshot:Snapshot|null; events:StructuralEvent[]; reference_visuals?:ReferenceVisuals|null; external_version?:number; external_swings?:ExternalSwingDrawing[]};
 const widths:Record<Interval,number>={'1m':60000,'5m':300000,'15m':900000,'30m':1800000,
   '1h':3600000,'2h':7200000,'4h':14400000,'1d':86400000,'1w':604800000};
 export function bucketStart(t:number, tf:Interval):number {
@@ -56,6 +58,7 @@ export function enginePath(id:EngineId,start:number,end:number,cutoff:number):st
 export function checkedEngine(value:unknown,id:EngineId,cutoff:number,meta:Metadata):EngineResult {
   const r=value as EngineResult;
   if (r?.available===false && typeof r.reason==='string') return r;
+  if(isExternalEngine(id)){checkExternal(r,id,cutoff,meta);return r;}
   const combined=id==='reference15-primary4'||id==='reference15-pine';
   const reference=id==='reference15-candidate'||id==='reference15-history'||combined;
   const sourceValid=(v:{origin_ms:number;source_minute_ms?:number|null;geometry?:string})=>
@@ -101,7 +104,61 @@ export function checkedEngine(value:unknown,id:EngineId,cutoff:number,meta:Metad
   return r;
 }
 
+// Experimental external candidates have their own contract. Do not weaken
+// the original Pine/reference validators to accommodate them.
+function checkExternal(r:EngineResult,id:EngineId,cutoff:number,meta:Metadata):void {
+  if(!r||r.available!==true||r.engine_id!==id||r.external_version!==1||r.diagnostic_only!==false||
+      r.research_accepted!==false||r.reference_parity_verified!==false||
+      r.as_of_ms!==cutoff||r.canonical_fingerprint!==meta.canonical_fingerprint||
+      r.derived_fingerprint!==meta.derived_fingerprint||r.quality_fingerprint!==meta.quality_fingerprint||
+      !safe(r.start_ms)||!safe(r.end_ms)||r.start_ms>=r.end_ms||
+      typeof r.run_fingerprint!=='string'||!/^[a-f0-9]{64}$/.test(r.run_fingerprint)||
+      r.in_range!==(r.start_ms<=cutoff&&cutoff<=r.end_ms)||
+      !Array.isArray(r.events)||!Array.isArray(r.external_swings)||r.reference_visuals!=null||
+      (!r.in_range&&(r.events.length>0||r.external_swings.length>0||r.snapshot!==null)))
+    throw Error('External engine response identity mismatch');
+  const geo=(p:{timeframe:string;origin_ms:number;source_minute_ms?:number|null},at:number)=>{
+    const w=p.timeframe==='4h'?14400000:p.timeframe==='15m'?900000:0;
+    return w>0&&safe(p.origin_ms)&&p.origin_ms%w===0&&safe(p.source_minute_ms)&&
+      p.source_minute_ms%60000===0&&p.source_minute_ms>=p.origin_ms&&p.source_minute_ms<p.origin_ms+w&&p.origin_ms+w<=at;
+  };
+  const level=(l:StructuralLevel,at:number)=>l&&geo(l,l.qualified_at_ms)&&safe(l.qualified_at_ms)&&
+    l.qualified_at_ms<=at&&exact(l.price_units)&&typeof l.level_id==='string'&&
+    /^(Strong|Weak|Developing) (High|Low)$/.test(l.role)&&
+    /^external_(strong|weak|developing)_(bullish|bearish)$/.test(l.provenance??'')&&
+    l.provenance?.startsWith('external_'+l.role.split(' ')[0].toLowerCase()+'_');
+  const seen=new Set<string>();let previous=-1;
+  for(const e of r.events){
+    const w=e.timeframe==='4h'?14400000:900000;
+    const k=e.timeframe+':'+e.confirmed_at_ms;
+    if(!safe(e.confirmed_at_ms)||e.confirmed_at_ms>cutoff||e.confirmed_at_ms<previous||
+      seen.has(k)||!safe(e.qualified_at_ms)||e.qualified_at_ms>=e.confirmed_at_ms||
+      !geo(e,e.qualified_at_ms)||!safe(e.trigger_open_ms)||e.trigger_open_ms+w!==e.confirmed_at_ms||
+      !exact(e.level_price_units)||!['above','below'].includes(e.direction)||
+      !['BOS','CHoCH','initial_break'].includes(e.kind)||e.provenance!=='external_swing'||
+      typeof e.event_id!=='string'||typeof e.reason!=='string'||!e.promoted||
+      !level(e.promoted,e.confirmed_at_ms)||e.promoted.timeframe!==e.timeframe||
+      e.promoted.qualified_at_ms!==e.confirmed_at_ms||
+      e.promoted.role!==(e.direction==='above'?'Strong Low':'Strong High')||
+      e.promoted.provenance!==(e.direction==='above'?'external_strong_bullish':'external_strong_bearish'))
+      throw Error('Ineligible external event');
+    seen.add(k);previous=e.confirmed_at_ms;
+  }
+  if(r.snapshot&&(!safe(r.snapshot.at_ms)||r.snapshot.at_ms>cutoff||
+      !Array.isArray(r.snapshot.levels)||!r.snapshot.levels.every(l=>level(l,r.snapshot!.at_ms))||
+      typeof r.snapshot.decision_state!=='string'||typeof r.snapshot.context_state!=='string'||
+      !Array.isArray(r.snapshot.diagnostics)||!r.snapshot.diagnostics.every(n=>typeof n==='string')))
+    throw Error('Ineligible external state');
+  for(const s of r.external_swings){
+    if(!safe(s.available_at_ms)||s.available_at_ms>cutoff||!geo(s,s.available_at_ms)||
+       s.kind!=='pivot'||s.role!=='candidate'||s.provenance!=='external_raw'||s.end_ms!==null||
+       !exact(s.price_units)||![-1,1].includes(s.side)||typeof s.label!=='string')
+      throw Error('Ineligible external swing');
+  }
+}
+
 // Original Pine 4H historical event lines start at the containing 4H block open.
-export function eventLineOrigin(e:Pick<StructuralEvent,'origin_ms'|'timeframe'|'kind'>):number {
+export function eventLineOrigin(e:Pick<StructuralEvent,'origin_ms'|'timeframe'|'kind'|'provenance'|'source_minute_ms'>):number {
+  if(e.provenance==='external_swing'&&e.source_minute_ms!=null)return e.source_minute_ms;
   return e.timeframe==='4h'&&!e.kind.startsWith('diagnostic_') ? bucketStart(e.origin_ms,'4h') : e.origin_ms;
 }

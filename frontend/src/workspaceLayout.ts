@@ -8,6 +8,9 @@ export const intervalGroups:readonly {label:string;items:readonly Interval[]}[]=
 ];
 export const favoriteIntervals:readonly Interval[]=['1m','5m','15m','1h','4h','1d'];
 export const engineGroups:readonly {label:string;items:readonly {value:EngineId|'off';label:string;short:string}[]}[]=[
+  {label:'Experimental Swing Structure',items:[
+    {value:'external-pw',label:'Swing Structure · PW (15M + 4H)',short:'Swing Structure · PW'},
+    {value:'external-minute-pw',label:'Swing Structure · Minute-informed PW (15M + 4H)',short:'Swing Structure · Minute PW'}]},
   {label:'V12.1.3 combined',items:[
     {value:'reference15-primary4',label:'Full history · 15M + 4H',short:'V12.1.3 · Full history'},
     {value:'reference15-pine',label:'Fixed Pine anchor · 15M + 4H',short:'V12.1.3 · Pine anchor'}]},

@@ -1,6 +1,7 @@
 """Local chart transport and explicit reference-run management; no generic filesystem routes."""
 from functools import lru_cache
 import logging
+from threading import Lock
 from typing import Literal
 
 from fastapi import FastAPI, HTTPException, Query, Request, Body
@@ -89,17 +90,28 @@ def create_app(inspection=None):
             logger.exception("Developing candle query failed")
             raise HTTPException(503, "Developing candle query failed.") from None
 
+    external_lock = Lock()
+
+    @lru_cache(maxsize=2)
+    def external_index(engine_id):
+        from research_poc.smc.external_workspace import build
+        return build(get_inspection(), engine_id)
+
     @app.get("/api/engine")
-    def engine(engine_id: Literal["diagnostic-range", "diagnostic-close", "reference15-candidate", "reference15-history", "reference15-primary4", "reference15-pine"],
+    def engine(engine_id: Literal["diagnostic-range", "diagnostic-close", "reference15-candidate", "reference15-history", "reference15-primary4", "reference15-pine", "external-pw", "external-minute-pw"],
                start_ms: int = Query(ge=0, le=MAX_SAFE_JS_INT),
                end_ms: int = Query(ge=0, le=MAX_SAFE_JS_INT),
                as_of_ms: int = Query(ge=0, le=MAX_SAFE_JS_INT),
                visuals: bool = False):
-        from research_poc.engine.artifacts import load, project
         if start_ms >= end_ms:
             raise HTTPException(422, "Invalid overlay range.")
         view = get_inspection()
         try:
+            if engine_id in ("external-pw", "external-minute-pw"):
+                # Serialize first builds; subsequent requests reuse the immutable index.
+                with external_lock:
+                    index = external_index(engine_id)
+                return index.project(start_ms, end_ms, min(as_of_ms, view.store.cutoff))
             if engine_id in ("reference15-primary4", "reference15-pine"):
                 from research_poc.engine.parity_workspace import run_projection
                 return run_projection(view, engine_id, start_ms, end_ms, min(as_of_ms, view.store.cutoff), visuals=visuals)
@@ -109,6 +121,7 @@ def create_app(inspection=None):
             if engine_id == "reference15-candidate":
                 from research_poc.engine.reference_artifact import load as load_reference, project as project_reference
                 return project_reference(load_reference(view), start_ms, end_ms, min(as_of_ms, view.store.cutoff))
+            from research_poc.engine.artifacts import load, project
             return project(load(view), engine_id, start_ms, end_ms, min(as_of_ms, view.store.cutoff))
         except Exception:
             logger.exception("Engine artifact query failed")

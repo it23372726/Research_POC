@@ -245,3 +245,8 @@ The user authorizes separate Python swing-engine experiments before full referen
 - [ ] Verify full Mac suite, configured full-history external audit and 4H visual correctness.
 - [ ] Validate 15M external structure, compare PW/minute-PW, refine external qualification and protection.
 - [ ] Establish accepted external range context, then revisit continuous Internal Structure qualification and causal relation to Swing Structure. Earlier internal-first tasks superseded in development order; not accepted.
+
+### External website inspection
+- [x] Add PW/minute-PW external engine selectors, cached full-history as-of projection, existing chart/replay integration and six isolated projection tests.
+- [ ] Verify API/cache tests, Mac backend/frontend suites and browser history/replay for both detectors; run checkpoint 8 full external audit.
+- [ ] Visually accept external Swing Structure before revisiting Internal Structure.

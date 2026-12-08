@@ -142,3 +142,6 @@
 
 ## Experimental Swing Structure checkpoint 8
 - Change research development order to external-first following user visual rejection of Internal v2 despite passing tests. Add independent Swing Structure candidate, external-only study and audit, 8 isolated tests. No data, previous detector or reference changes. Full target validation pending.
+
+## Experimental Swing Structure checkpoint 9
+- Integrate both external v1 candidates into main workspace with separate cached full-history indices, 15M/4H overlays, active levels, optional raw swings, causal replay and inspector provenance. Retain standalone reports and V12.1.3. Six projection tests passed; target API/frontend verification pending.
