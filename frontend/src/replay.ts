@@ -4,7 +4,8 @@ import type {ReferenceVisuals, VisualDrawing} from './referenceVisuals';
 
 export type Developing = {row:Candle; observed_through_ms:number; elapsed_expected_count:number;
   prefix_complete:boolean; annotation:Annotation};
-export type EngineId = 'diagnostic-range' | 'diagnostic-close' | 'reference15-candidate' | 'reference15-history' | 'reference15-primary4' | 'reference15-pine' | 'external-pw' | 'external-minute-pw' | 'hierarchy-geometric-it' | 'hierarchy-geometric-lt' | 'hierarchy-pw-it' | 'hierarchy-pw-lt' | 'hierarchy-minute-pw-it' | 'hierarchy-minute-pw-lt';
+export type EngineId = 'diagnostic-range' | 'diagnostic-close' | 'reference15-candidate' | 'reference15-history' | 'reference15-primary4' | 'reference15-pine' | 'external-pw' | 'external-minute-pw' | 'hierarchy-geometric-it' | 'hierarchy-geometric-lt' | 'hierarchy-pw-it' | 'hierarchy-pw-lt' | 'hierarchy-minute-pw-it' | 'hierarchy-minute-pw-lt' | 'hierarchy-external-geometric-it' | 'hierarchy-external-geometric-lt' | 'hierarchy-external-pw-it' | 'hierarchy-external-pw-lt' | 'hierarchy-external-minute-pw-it' | 'hierarchy-external-minute-pw-lt';
+export const isHierarchyBreakEngine=(id:EngineId|'off')=>id.startsWith('hierarchy-external-');
 export const isHierarchyEngine=(id:EngineId|'off')=>id.startsWith('hierarchy-');
 export const isExternalEngine=(id:EngineId|'off')=>id==='external-pw'||id==='external-minute-pw'||isHierarchyEngine(id);
 export type ExternalSwingDrawing=VisualDrawing & {timeframe:'15m'|'4h';source_minute_ms:number; hierarchy_role?:'ranked'|'selected'; hierarchy_rank?:number; hierarchy_segment?:number; evidence_at_ms?:number; bridge?:boolean; left_anchor_ms?:number|null; right_anchor_ms?:number};
@@ -120,8 +121,8 @@ function checkExternal(r:EngineResult,id:EngineId,cutoff:number,meta:Metadata):v
     throw Error('External engine response identity mismatch');
   const hierarchy=isHierarchyEngine(id),rank=id.endsWith('-it')?2:3;
   const method=id.includes('-geometric-')?'three_bar':id.includes('-minute-pw-')?'minute_pw':'previous_wick';
-  if(hierarchy&&(r.selection_only!==true||r.hierarchy_rank!==rank||r.hierarchy_method!==method||r.events.length!==0||(r.snapshot?.levels.length??0)!==0))
-    throw Error('Hierarchy study must not contain structural breaks or protection');
+  if(hierarchy&&(r.selection_only===isHierarchyBreakEngine(id)||typeof r.selection_only!=='boolean'||r.hierarchy_rank!==rank||r.hierarchy_method!==method||(!isHierarchyBreakEngine(id)&&(r.events.length!==0||(r.snapshot?.levels.length??0)!==0))))
+    throw Error('Hierarchy mode or selection-only output mismatch');
   if(!hierarchy&&(r.selection_only!==undefined||r.hierarchy_rank!==undefined||r.hierarchy_method!==undefined))throw Error('Unexpected hierarchy response');
   const geo=(p:{timeframe:string;origin_ms:number;source_minute_ms?:number|null},at:number)=>{
     const w=p.timeframe==='4h'?14400000:p.timeframe==='15m'?900000:0;
@@ -165,7 +166,7 @@ function checkExternal(r:EngineResult,id:EngineId,cutoff:number,meta:Metadata):v
       if((!selected&&s.hierarchy_role!=='ranked')||!safe(s.hierarchy_segment)||s.hierarchy_segment<1||
          !safe(s.evidence_at_ms)||s.evidence_at_ms>s.available_at_ms||!geo(s,s.evidence_at_ms)||
          typeof s.bridge!=='boolean'||!safe(s.right_anchor_ms)||s.right_anchor_ms>=s.available_at_ms||
-         (s.bridge?(!selected||s.hierarchy_rank!==1||!safe(s.left_anchor_ms)||s.left_anchor_ms>=s.source_minute_ms||s.right_anchor_ms<=s.source_minute_ms):
+         (s.bridge?(!selected||(s.hierarchy_rank!==1&&s.hierarchy_rank!==0)||!safe(s.left_anchor_ms)||s.left_anchor_ms>=s.source_minute_ms||s.right_anchor_ms<=s.source_minute_ms):
                    (s.hierarchy_rank!==rank||s.left_anchor_ms!==null||s.right_anchor_ms!==s.source_minute_ms))||
          (!selected&&(s.bridge||s.evidence_at_ms!==s.available_at_ms)))throw Error('Ineligible hierarchy observation');
     }else if(s.hierarchy_role!==undefined)throw Error('Unexpected hierarchy observation');

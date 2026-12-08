@@ -8,6 +8,13 @@ export const intervalGroups:readonly {label:string;items:readonly Interval[]}[]=
 ];
 export const favoriteIntervals:readonly Interval[]=['1m','5m','15m','1h','4h','1d'];
 export const engineGroups:readonly {label:string;items:readonly {value:EngineId|'off';label:string;short:string}[]}[]=[
+  {label:'Hierarchy Swing Structure · experimental',items:[
+    {value:'hierarchy-external-geometric-it',label:'Geometric · Intermediate · Swing Structure (15M + 4H)',short:'Geometric · Intermediate · Swing'},
+    {value:'hierarchy-external-geometric-lt',label:'Geometric · Long-term · Swing Structure (15M + 4H)',short:'Geometric · Long-term · Swing'},
+    {value:'hierarchy-external-pw-it',label:'PW · Intermediate · Swing Structure (15M + 4H)',short:'PW · Intermediate · Swing'},
+    {value:'hierarchy-external-pw-lt',label:'PW · Long-term · Swing Structure (15M + 4H)',short:'PW · Long-term · Swing'},
+    {value:'hierarchy-external-minute-pw-it',label:'Minute PW · Intermediate · Swing Structure (15M + 4H)',short:'Minute PW · Intermediate · Swing'},
+    {value:'hierarchy-external-minute-pw-lt',label:'Minute PW · Long-term · Swing Structure (15M + 4H)',short:'Minute PW · Long-term · Swing'}]},
   {label:'Swing hierarchy · selection only',items:[
     {value:'hierarchy-geometric-it',label:'Geometric · Intermediate (15M + 4H)',short:'Geometric · IT'},
     {value:'hierarchy-geometric-lt',label:'Geometric · Long-term (15M + 4H)',short:'Geometric · LT'},

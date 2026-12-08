@@ -101,7 +101,7 @@ def create_app(inspection=None):
         return build(get_inspection(), engine_id)
 
     @app.get("/api/engine")
-    def engine(engine_id: Literal["diagnostic-range", "diagnostic-close", "reference15-candidate", "reference15-history", "reference15-primary4", "reference15-pine", "external-pw", "external-minute-pw", "hierarchy-geometric-it", "hierarchy-geometric-lt", "hierarchy-pw-it", "hierarchy-pw-lt", "hierarchy-minute-pw-it", "hierarchy-minute-pw-lt"],
+    def engine(engine_id: Literal["diagnostic-range", "diagnostic-close", "reference15-candidate", "reference15-history", "reference15-primary4", "reference15-pine", "external-pw", "external-minute-pw", "hierarchy-geometric-it", "hierarchy-geometric-lt", "hierarchy-pw-it", "hierarchy-pw-lt", "hierarchy-minute-pw-it", "hierarchy-minute-pw-lt", "hierarchy-external-geometric-it", "hierarchy-external-geometric-lt", "hierarchy-external-pw-it", "hierarchy-external-pw-lt", "hierarchy-external-minute-pw-it", "hierarchy-external-minute-pw-lt"],
                start_ms: int = Query(ge=0, le=MAX_SAFE_JS_INT),
                end_ms: int = Query(ge=0, le=MAX_SAFE_JS_INT),
                as_of_ms: int = Query(ge=0, le=MAX_SAFE_JS_INT),

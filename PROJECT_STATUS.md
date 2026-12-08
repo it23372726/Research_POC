@@ -121,3 +121,6 @@ User requests main POC full-history inspection. Added experimental PW/minute-PW 
 
 ## Swing hierarchy qualification checkpoint 10
 User rejects oversized external v1 scale on website. Added six independent selection-only hierarchy modes (geometric/PW/minute-PW × IT/LT) with causal rank promotion, alternating selected turns and existing website replay projection. Nine isolated core tests and targeted Jan–Mar 2026 geometric/PW diagnostic passed; new projection/frontend tests and full configured audit pending. External v1 and existing detectors/datasets unchanged. No new BOS/CHoCH or protection until scale accepted. See docs/SMC_SWING_HIERARCHY.md.
+
+## Hierarchy external checkpoint 11
+User visually approves hierarchy candidates for further investigation but identifies geometric IT missing tail. Mac checkpoint 10: 275/276 backend (gap fixture error), 56 frontend and build passed. Repaired fixture and selection lock with actual ordered unranked candle extreme fallback. 9 repaired hierarchy and 5 new external core tests pass in isolation; targeted Jan–Sep 2026 scan restores tail and checks new hierarchy-driven external breaks. Six new website modes, active protection and responsive qualified Weak supersession, original external v1 unchanged. Target full suite, MIPW/full history and visual acceptance pending. See docs/SMC_HIERARCHY_EXTERNAL.md.

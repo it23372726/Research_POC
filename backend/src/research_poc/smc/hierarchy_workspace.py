@@ -1,13 +1,16 @@
 """Website comparison of ranked observations and immutable selected turns."""
 from collections import Counter
+from hashlib import sha256
 
 from research_poc.engine.contracts import WIDTHS
-from research_poc.smc.external_workspace import SeriesIndex, ExternalIndex, swing_wire
+from research_poc.smc.external_workspace import SeriesIndex, ExternalIndex, swing_wire, event_wire, level_wire
+from research_poc.smc.hierarchy_external import HierarchyExternal
 from research_poc.smc.hierarchy import HierarchyStudy
 
 ENGINES = {f"hierarchy-{name}-{term}": (method, rank)
            for name, method in (("geometric", "three_bar"), ("pw", "previous_wick"), ("minute-pw", "minute_pw"))
            for term, rank in (("it", 2), ("lt", 3))}
+ENGINES.update({k.replace("hierarchy-", "hierarchy-external-", 1): v for k, v in tuple(ENGINES.items())})
 
 
 def drawing(s, role):
@@ -36,7 +39,7 @@ class HierarchySeries(SeriesIndex):
         self.delay_slots = Counter()
         self.pending_at_end = 0
 
-    def append_hierarchy(self, bar, ranked, selected, state):
+    def append_hierarchy(self, bar, ranked, selected, state, structure=None, events=()):
         t = bar.available_at_ms
         if bar.timeframe != self.tf or (self.times and t <= self.times[-1]):
             raise ValueError("invalid hierarchy index order")
@@ -72,7 +75,24 @@ class HierarchySeries(SeriesIndex):
             notes.append(f"{self.tf.upper()} latest selected {last.classification}: {last.price_units} price units; available {last.available_at_ms}")
         notes.extend(self.tf.upper() + " " + n for n in state["diagnostics"])
         self.times.append(t)
-        compact = (description, [], notes)
+        levels = []
+        if structure is not None:
+            direction = structure["direction"]
+            description = f"{direction or 'unresolved'} · {structure['phase']} · {term}"
+            for role in ("strong", "weak"):
+                if structure[role]:
+                    levels.append(level_wire(self.tf, structure[role], role, direction))
+            self.counts.update("structure_" + n for n in structure["diagnostics"])
+            notes.extend(self.tf.upper() + " " + n for n in structure["diagnostics"])
+            for e in events:
+                if e.confirmed_at_ms != t or e.timeframe != self.tf or (self.event_times and t <= self.event_times[-1]):
+                    raise ValueError("invalid hierarchy break order")
+                wire = event_wire(e)
+                wire["reason"] = "Hierarchy external: completed close through " + ("protected boundary" if e.kind == "CHoCH" else "qualified ranked reference")
+                self.events.append(wire)
+                self.event_times.append(t)
+                self.counts[e.kind] += 1
+        compact = (description, levels, notes)
         self.states.append(self.states[-1] if self.states and self.states[-1] == compact else compact)
 
     def finish(self):
@@ -98,10 +118,14 @@ class HierarchySeries(SeriesIndex):
 
 
 class HierarchyIndex(ExternalIndex):
+    def __init__(self, view, engine_id, series):
+        super().__init__(view, engine_id, series)
+        self.fingerprint = sha256((self.fingerprint + ":hierarchy-v2").encode()).hexdigest()
+
     def project(self, start, end, cutoff):
         result = super().project(start, end, cutoff)
         method, rank = ENGINES[self.engine_id]
-        result.update(hierarchy_rank=rank, hierarchy_method=method, selection_only=True)
+        result.update(hierarchy_rank=rank, hierarchy_method=method, selection_only=not self.engine_id.startswith('hierarchy-external-'))
         return result
 
 
@@ -118,9 +142,11 @@ def build(view, engine_id):
         reader = MinuteCursor(minute_history(view, 0, end)).read if method == "minute_pw" else None
         study = HierarchyStudy(tf, method, rank, reader)
         index = HierarchySeries(tf, rank)
+        machine = HierarchyExternal(tf, method, rank) if engine_id.startswith("hierarchy-external-") else None
         for bar in bars_until(view, tf, end):
             ranked, selected, state = study.update(bar)
-            index.append_hierarchy(bar, ranked, selected, state)
+            events = machine.update(bar, selected) if machine else ()
+            index.append_hierarchy(bar, ranked, selected, state, machine.snapshot() if machine else None, events)
         index.finish()
         series[tf] = index
     return HierarchyIndex(view, engine_id, series)
@@ -133,9 +159,11 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--method", choices=("geometric", "pw", "minute-pw"), default="pw")
     p.add_argument("--rank", choices=("it", "lt"), default="it")
+    p.add_argument("--external", action="store_true", help="include external BOS/CHoCH and protection")
     a = p.parse_args()
     view = InspectionHistory()
-    run = build(view, f"hierarchy-{a.method}-{a.rank}")
+    prefix = "hierarchy-external" if a.external else "hierarchy"
+    run = build(view, f"{prefix}-{a.method}-{a.rank}")
     print(json.dumps({"engine_id": run.engine_id, **run.identity,
                       "timeframes": {tf: s.summary() for tf, s in run.series.items()},
                       "research_accepted": False}, indent=2))

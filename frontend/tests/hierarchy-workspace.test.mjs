@@ -26,3 +26,15 @@ test('rank and selection availability remain distinct',()=>{
   {...selected,hierarchy_rank:1},{...selected,bridge:true,hierarchy_rank:1,left_anchor_ms:0,right_anchor_ms:0}])
    assert.throws(()=>checkedEngine({...result,external_swings:[s]},'hierarchy-pw-it',at,meta));
 });
+
+test('actual intervening extreme may be unranked but only with bridge provenance',()=>{
+ const bridge={...selected,side:-1,hierarchy_rank:0,bridge:true,left_anchor_ms:0,right_anchor_ms:w, label:'4H HL'};
+ assert.equal(checkedEngine({...result,external_swings:[bridge]},'hierarchy-pw-it',at,meta).external_swings.length,1);
+ assert.throws(()=>checkedEngine({...result,external_swings:[{...bridge,bridge:false}]},'hierarchy-pw-it',at,meta));
+});
+test('external hierarchy and selection-only identities remain separate',()=>{
+ const id='hierarchy-external-pw-it';
+ const external={...result,engine_id:id,selection_only:false};
+ assert.equal(checkedEngine(external,id,at,meta),external);
+ assert.throws(()=>checkedEngine({...external,selection_only:true},id,at,meta));
+});

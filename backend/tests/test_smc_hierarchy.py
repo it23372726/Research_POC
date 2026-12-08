@@ -70,20 +70,28 @@ class HierarchyTests(unittest.TestCase):
 
     def test_gap_and_future_input(self):
         bars,batches=fixture([110,150,120,160],[90,95,100,105]);_,d=run(bars[:6],batches)
-        b=replace(bars[6],open_ms=bars[6].open_ms+2*WIDTHS['15m'],available_at_ms=bars[6].available_at_ms+2*WIDTHS['15m'])
+        b=replace(bars[6],open_ms=bars[6].open_ms+2*WIDTHS['15m'],available_at_ms=bars[6].available_at_ms+2*WIDTHS['15m'],
+                  high_source_ms=bars[6].high_source_ms+2*WIDTHS['15m'],
+                  low_source_ms=bars[6].low_source_ms+2*WIDTHS['15m'])
         self.assertEqual(d.update(b,()),((),()))
         self.assertEqual(d.segment,2);self.assertIsNone(d.last_turn)
         d=Hierarchy('15m','previous_wick',2);d.update(bars[0],())
         with self.assertRaises(ValueError):d.update(bars[1],(replace(batches[1][0],available_at_ms=bars[2].available_at_ms),))
 
-    def test_missing_bridge_does_not_invent_low(self):
+    def test_missing_base_bridge_uses_actual_extreme(self):
         bars,batches=fixture([110,150,120,160,130,155,120],[90,95,100,105,110,115,120],method='three_bar')
         # remove the lows inside the first two ranked highs; retain later low stream for watermark
         batches={i:ss for i,ss in batches.items() if not (ss[0].side=='low' and 3<=i<=7)}
         rows,_=run(bars,batches,method='three_bar')
         ranked=[s for r,_ in rows for s in r];selected=[s for _,ss in rows for s in ss]
         self.assertEqual(len(ranked),3)
-        self.assertFalse(any(s.bridge and s.source_minute_ms<6*WIDTHS['15m'] for s in selected))
+        fallback=[s for s in selected if s.bridge and s.rank==0]
+        self.assertTrue(fallback)
+        for s in fallback:
+            b=bars[s.origin_ms//WIDTHS['15m']]
+            self.assertEqual(s.price_units,getattr(b,s.side+'_units'))
+            self.assertEqual(s.source_minute_ms,getattr(b,s.side+'_source_ms'))
+            self.assertEqual(s.evidence_at_ms,b.available_at_ms)
         self.assertTrue(all(Hierarchy._valid_leg(a,b) for a,b in zip(selected,selected[1:])))
 
     def test_4h_availability(self):

@@ -256,3 +256,9 @@ The user authorizes separate Python swing-engine experiments before full referen
 - [x] Implement geometric/PW/MIPW × IT/LT ranked and alternating selection study, website integration, nine isolated core tests and targeted 2026 diagnostic.
 - [ ] Verify full Mac tests, production build, replay and full configured audit; compare IT/LT on 4H and 15M and review delays/missed movements.
 - [ ] Accept scale qualification before adding external BOS/CHoCH and Strong/Weak roles; then revisit Internal Structure.
+
+### Hierarchy external structure checkpoint 11
+- [x] Diagnose geometric IT tail and Mac gap fixture error; repair and reproduce 2026 tail.
+- [x] Implement separate hierarchy external candidate and website modes, 5 new core tests and targeted diagnostic.
+- [ ] Verify 282 backend / 58 frontend expected tests, build, full-history geometric/PW/MIPW and visual external semantics. Review prospective target supersession, remaining long protection ranges and delay.
+- [ ] Accept external structure before Internal Structure; source acceptance still pending.

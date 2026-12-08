@@ -22,7 +22,8 @@ class Hierarchy:
     Ranked observations are never removed. Selected turns use a watermark
     from both lower-rank streams, so a late promotion cannot insert a turn
     before a previously selected one. Consecutive same-side ranked anchors
-    require a genuine intervening opposite base swing (not another promotion).
+    prefer a genuine intervening opposite base swing; if unavailable, use
+    the actual ordered candle extreme (rank 0, not an ICT pivot).
     """
     def __init__(self, timeframe, method, rank):
         if timeframe not in WIDTHS or method not in ('three_bar', 'previous_wick', 'minute_pw') or rank not in (2, 3):
@@ -93,6 +94,26 @@ class Hierarchy:
             if self._valid_leg(a, b) and self._valid_leg(b, s):
                 self._select(b, at, selected, True, a.source_minute_ms, s.source_minute_ms)
                 self._select(s, at, selected)
+                return
+        # A three-candle pivot can miss the actual turning extreme (e.g. a
+        # large preceding outside bar). Use only observed, ordered geometry.
+        # Do not assign an ICT rank to this fallback.
+        width = WIDTHS[self.timeframe]
+        start = (a.origin_ms - self.bars[0].open_ms) // width
+        stop = (s.origin_ms - self.bars[0].open_ms) // width + 1
+        candidates = []
+        for bar in self.bars[start:stop]:
+            source = getattr(bar, other + '_source_ms')
+            if a.source_minute_ms < source < s.source_minute_ms:
+                candidates.append(Swing(self.timeframe, self.method, self.segment, 0, other,
+                                        getattr(bar, other + '_units'), bar.open_ms, source,
+                                        bar.available_at_ms, 'L' if other == 'low' else 'H'))
+        if candidates:
+            b = min(candidates, key=lambda v: (v.price_units if other == 'low' else -v.price_units, v.source_minute_ms))
+            if self._valid_leg(a, b) and self._valid_leg(b, s):
+                self._select(b, at, selected, True, a.source_minute_ms, s.source_minute_ms)
+                self._select(s, at, selected)
+                self.notes.append('intervening_candle_extreme')
                 return
         self.notes.append('no_valid_intervening_swing')
 
