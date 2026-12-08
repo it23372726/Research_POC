@@ -100,3 +100,6 @@ User identified consecutive same-side geometric pivots. Added independent altern
 
 ## Experimental swing checkpoint 3
 Separate exact extreme from previous-candle reversal evidence, wick and close variants; retain prior candidates. Full independent raw reconstruction and audit (3,714,122 minutes; 247,609 15M and 15,476 4H buckets) passed event-integrity invariants. July 2021 empty region resolved in both new variants; event-frequency trade-off and outside ambiguity remain. Added repeatable swing_audit CLI and visual study v3. 14 new isolated tests and 10 prior pullback tests passed. Configured Mac suite and UI pending; no research acceptance. See docs/SMC_SWING_STUDY.md.
+
+## Experimental swing checkpoint 4
+User prefers previous-wick as base candidate, PC retained. Read-only full-history exact-match and minute first-crossing audit: 477 15M and 63 4H PC-only swings; 21,342 of 21,510 PW deferrals have distinct-minute first-crossing order, 168 same-minute. 12 isolated tests passed, full configured-store check pending. Proposed continuous Internal Structure with causal external range context; not implemented. See docs/SMC_INTERNAL_SWING_DESIGN.md.

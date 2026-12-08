@@ -74,3 +74,6 @@ open "$report"
 Audit validates all finalized events and emits histograms, counts, outside deferrals, max confirmation delay, longest ten intervals with prices and UTC boundaries, explicit startup/tail/gap segments. No automatic detector selection. 14 new isolated tests (11 detector + 3 audit), 10 prior pullback tests also passed on Python 3.13.5 against existing exact detector and equivalent contract excerpts. New files matched staged Git blobs; inline JS parsed successfully. Full Mac suite expected 204 tests, real configured-store audit/browser verification pending. Source acceptance still open. V12.1.3, prior candidates, datasets, dependencies and main workspace unchanged.
 
 Next: visual review on known sparse/dense periods, decide which rule provides appropriate base price-action legs, resolve inside/outside/plateau behavior and startup; develop explicit Internal vs Swing structural qualification so extra minor turns do not become external. No custom timeout/reset for long ranges, no BOS/CHoCH until this is accepted.
+
+## Checkpoint 4 — PW edge-case review
+PW preferred by user; PC retained. See [Internal/Swing design and audit](SMC_INTERNAL_SWING_DESIGN.md) for full-history comparison, 1M crossing diagnostics, new CLI and outstanding decisions. Both detectors remain unchanged pending resolution policy.

@@ -127,3 +127,6 @@
 
 ## Experimental swing checkpoint 3
 - Separate developing extreme from prior-candle reversal reference; add wick and close candidates, independent full-history diagnostic and swing_audit CLI, 14 new isolated tests. Preserve v2 and raw hierarchy. Visual report v3. No algorithm acceptance, existing engine/dataset changes or new dependencies.
+
+## Experimental swing checkpoint 4
+- Add read-only swing_review CLI, exact PW/PC overlap, 1M outside-bar evidence and 12 isolated tests. Document proposed continuous Internal/Swing architecture. No detector, reference, UI or dataset change.

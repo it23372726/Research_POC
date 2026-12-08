@@ -213,3 +213,10 @@ The user authorizes separate Python swing-engine experiments before full referen
 - [x] Full reconstructed-history invariant checks, gap/frequency diagnostics, 14 regression tests, comparison report and repeatable audit command.
 - [ ] Verify configured-store audit and visually compare wick vs close on July 2021, other worst-gap windows and dense periods.
 - [ ] Agree on base swing qualification, internal/external structure hierarchy, inside/outside and ambiguous-order behavior before implementing BOS/CHoCH.
+
+### PW edge-case and structural hierarchy research
+- [x] User selects PW as preferred base candidate, retain PC benchmark.
+- [x] Full-history exact swing overlap and 1M first-crossing review; preserve counterexample and 12 tests.
+- [ ] Verify configured-store audit and inspect PC-only swings and reversal-first deferrals.
+- [ ] Specify separate minute-informed PW candidate and same-minute ambiguity policy; test before adoption.
+- [ ] Develop and visually validate continuous Internal Structure with distinct Swing Structure qualification and causal range association (see [design](docs/SMC_INTERNAL_SWING_DESIGN.md)).
