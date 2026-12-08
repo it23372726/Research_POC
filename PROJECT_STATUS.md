@@ -112,3 +112,6 @@ Checkpoint 5 passed 228 tests on Mac; user authorized structural comparison. Add
 
 ## Experimental Internal Structure checkpoint 7
 User rejected v1 visual coverage and repeated same-direction CHoCH labels. Reproduced 4H hidden opposite direction re-establishments. Added separate responsive internal pivot-break candidate (v2), strict preexisting references, no hidden bias flips, no Strong/Weak gating or promotion. 9 new and 45 total isolated review tests pass; full reconstructed-history audit passes. V2 has substantially more local events; semantic review and Mac validation pending. V1 and swing detectors preserved. See docs/SMC_INTERNAL_STRUCTURE_V2.md.
+
+## External-first structure checkpoint 8
+Mac checkpoint 7: 249 tests and exact responsive audit reproduction; user rejects v2 semantic output and changes order to external-first. Added independent Swing Structure candidate (PW default, optional minute-PW), close-confirmed corrective qualification, frozen Weak, provenance-based protection and explicit CHoCH transition. 8 isolated engine tests passed, exact tested blobs and chart JS checked. New full-history/configured audit and visual review pending. Previous Internal v1/v2 remain unaccepted comparison candidates. See docs/SMC_SWING_STRUCTURE_V1.md.

@@ -139,3 +139,6 @@
 
 ## Experimental Internal Structure checkpoint 7
 - Add opt-in responsive internal pivot-break candidate, independent reference/bias audit and visual study option. Preserve v1 as rejected comparison. 9 new isolated tests, 45 isolated tests total; full reconstructed-history audit passes. No protected-level promotion in v2, external qualification deferred.
+
+## Experimental Swing Structure checkpoint 8
+- Change research development order to external-first following user visual rejection of Internal v2 despite passing tests. Add independent Swing Structure candidate, external-only study and audit, 8 isolated tests. No data, previous detector or reference changes. Full target validation pending.

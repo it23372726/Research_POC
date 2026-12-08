@@ -238,3 +238,10 @@ The user authorizes separate Python swing-engine experiments before full referen
 - [x] Add independent continuously updated internal reference candidate, explicit directional break classification, audit, study and 9 tests.
 - [ ] Run configured Mac suite/audit and visually validate both inputs; review over-selection and supersession cases.
 - [ ] Specify protected levels independently of responsive Internal Structure; validate Swing Structure and causal association before downstream extraction.
+
+### Revised development order — Swing Structure first (checkpoint 8)
+- [x] Checkpoint 7 Mac verification (249 tests, exact audit); user rejects internal semantics. Retain v1/v2 as comparison only.
+- [x] Implement independent external Swing Structure candidate with close-confirmed correction evidence, BOS/CHoCH, Strong/Weak and external-only chart/audit; 8 isolated tests.
+- [ ] Verify full Mac suite, configured full-history external audit and 4H visual correctness.
+- [ ] Validate 15M external structure, compare PW/minute-PW, refine external qualification and protection.
+- [ ] Establish accepted external range context, then revisit continuous Internal Structure qualification and causal relation to Swing Structure. Earlier internal-first tasks superseded in development order; not accepted.

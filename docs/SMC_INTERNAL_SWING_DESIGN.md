@@ -81,3 +81,6 @@ Next acceptance: compare ordinary and minute-informed PW on 15M and 4H, especial
 
 ## Checkpoint 6 — first Internal Structure candidate
 User approved moving beyond swing-only work after checkpoint 5 target tests and audit. See [Internal Structure candidate v1](SMC_INTERNAL_STRUCTURE_V1.md) for exact implemented rules, independent audit, comparison and provisional policies. External Swing qualification and multi-timeframe mapping remain future work.
+
+## Revised order — checkpoint 8
+User explicitly chooses external-first after rejecting both internal candidates. Continuous internal detection remains the eventual contextual goal, but first establish and visually accept 4H/15M Swing Structure. See [Swing Structure candidate v1](SMC_SWING_STRUCTURE_V1.md).
