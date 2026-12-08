@@ -232,3 +232,9 @@ The user authorizes separate Python swing-engine experiments before full referen
 - [x] Implement shared-rule close-confirmed Internal BOS/CHoCH, Strong/Weak lifecycle and immutable provenance, independent full-history audit and visual study.
 - [ ] Verify full Mac suite, configured-store audit and visual correctness; inspect transition re-establishment and long internal range behavior; select detector based on structural usefulness.
 - [ ] Formalize Swing Structure qualification, multi-timeframe evidence and causal Internal–Swing relation. Preserve accepted Internal logic separately.
+
+### Internal Structure candidate v2
+- [x] Diagnose v1 sparse internal events and hidden direction changes from user charts and raw-history event replay.
+- [x] Add independent continuously updated internal reference candidate, explicit directional break classification, audit, study and 9 tests.
+- [ ] Run configured Mac suite/audit and visually validate both inputs; review over-selection and supersession cases.
+- [ ] Specify protected levels independently of responsive Internal Structure; validate Swing Structure and causal association before downstream extraction.

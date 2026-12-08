@@ -136,3 +136,6 @@
 
 ## Experimental Internal Structure checkpoint 6
 - Add shared-rule PW/minute-PW Internal Structure candidate, exact break and level provenance, separate structural audit and replay study; 12 new isolated tests and independent reconstructed-history audit pass. Target integration and semantic acceptance pending; reference engine and datasets unchanged.
+
+## Experimental Internal Structure checkpoint 7
+- Add opt-in responsive internal pivot-break candidate, independent reference/bias audit and visual study option. Preserve v1 as rejected comparison. 9 new isolated tests, 45 isolated tests total; full reconstructed-history audit passes. No protected-level promotion in v2, external qualification deferred.

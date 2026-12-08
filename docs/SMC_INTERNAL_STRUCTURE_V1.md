@@ -42,3 +42,6 @@ For 4H use --timeframe 4h --start 2021-07-16 --end 2021-08-27. The flag includes
 12 new isolated tests passed, plus 24 existing minute-PW and swing-review tests (36 total isolated tests). New code/test Git blob hashes verified. Browser JS syntax checked, paginated synthetic report and prefix equality verified; actual Mac full suite (expected 240), configured-store audit and browser visual inspection still pending. Tests validate internal rules, not correctness of the rules themselves.
 
 Next: inspect visual BOS/CHoCH placement, exact protection origins, strong/weak lifecycle, long internal ranges and transitions/re-establishment; select detector using structural outputs. Then define and implement independent Swing Structure with continuous Internal context. No FVG/liquidity/OB, strategy, model, or final dataset release until accepted.
+
+## Superseding review — checkpoint 7
+User rejected v1 visual coverage. Frozen targets suppress internal breaks, and opposite re-establishment labeled initial_break hides direction changes. Preserve v1 as comparison only. See [candidate v2](SMC_INTERNAL_STRUCTURE_V2.md).
