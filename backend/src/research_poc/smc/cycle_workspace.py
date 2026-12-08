@@ -24,6 +24,11 @@ class CycleSeries(SeriesIndex):
         self.max_age = Counter()
         self.last_break = {}
         self.max_break_interval = Counter()
+        self.max_weak_delay = Counter()
+        self.last_weak = {}
+        self.parent_child_breaks = 0
+        self.max_child_breaks_in_parent = 0
+        self.last_parent = None
 
     def append_cycles(self, bar, swings, events, state):
         t = bar.available_at_ms
@@ -51,13 +56,28 @@ class CycleSeries(SeriesIndex):
             self.counts.update(scope + "_" + n for n in s["diagnostics"])
             if s["weak_evidence"] is not None:
                 ev = s["weak_evidence"]
-                notes.append(f"{self.tf.upper()} {scope} Weak: {ev['kind']} at {ev['qualified_at_ms']}")
+                notes.append(f"{self.tf.upper()} {scope} Weak: {ev['kind']} at {ev['qualified_at_ms']}; source {ev['source_minute_ms']}")
+                if ev["child_event_id"]:
+                    notes.append(f"{self.tf.upper()} correction child event: {ev['child_event_id']}")
+                key = (cid, ev["qualified_at_ms"])
+                if self.last_weak.get(scope) != key:
+                    self.counts[scope + "_weak_" + ev["kind"]] += 1
+                    self.max_weak_delay[scope] = max(self.max_weak_delay[scope], t - s["weak"]["origin_ms"])
+                    self.last_weak[scope] = key
         self.times.append(t)
         compact = (" | ".join(labels), levels, notes)
         self.states.append(self.states[-1] if self.states and self.states[-1] == compact else compact)
         seen = set()
         for item in events:
             e, scope = item.event, item.scope
+            if scope == "internal" and item.parent_cycle_id is not None:
+                if item.parent_cycle_id != self.last_parent:
+                    self.parent_child_breaks = 0
+                    self.last_parent = item.parent_cycle_id
+                self.parent_child_breaks += 1
+                self.max_child_breaks_in_parent = max(self.max_child_breaks_in_parent, self.parent_child_breaks)
+                if not any(x.scope == "external" for x in events):
+                    self.counts["internal_break_without_external_break"] += 1
             if e.confirmed_at_ms != t or e.timeframe != self.tf or scope in seen:
                 raise ValueError("invalid cycle event")
             seen.add(scope)
@@ -85,7 +105,9 @@ class CycleSeries(SeriesIndex):
     def summary(self):
         return {"rows": len(self.times), **dict(self.counts),
                 "max_cycle_age_hours": {s: self.max_age[s] / 3600000 for s in ("external", "internal")},
-                "max_inter_break_hours": {s: self.max_break_interval[s] / 3600000 for s in ("external", "internal")}}
+                "max_inter_break_hours": {s: self.max_break_interval[s] / 3600000 for s in ("external", "internal")},
+                "max_weak_origin_delay_hours": {s: self.max_weak_delay[s] / 3600000 for s in ("external", "internal")},
+                "max_child_breaks_in_parent_cycle": self.max_child_breaks_in_parent}
 
 
 class CycleIndex(ExternalIndex):

@@ -60,3 +60,6 @@ a finalized definition of SMC.
 
 ### Chart integration
 Fetch and fast-forward experiment/smc-structure, then run the existing dev script. Select Nested Cycles · PW or Minute PW; solid external, dashed internal. Chart Layers has independent cycle and timeframe toggles; raw swings and developing levels optional. The inspector records consumed/new cycle IDs and parent before close. Historical level lifetimes are not plotted.
+
+### Diagnostic additions
+The audit counts Weak qualification reasons once per cycle, maximum origin-open to qualification delay, internal breaks without simultaneous external breaks, maximum child break count per parent, and longest cycle/event intervals. These are structural diagnostics, not a semantic score. Eleven backend regressions and two new frontend tests are included; isolated synthetic checks are not a substitute for the configured-store audit.

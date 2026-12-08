@@ -131,6 +131,61 @@ class CycleTests(unittest.TestCase):
         self.assertEqual(events[0].closed_cycle_id,parent)
         self.assertNotEqual(d.external.cycle_id,parent)
 
+    def test_inner_bos_does_not_consume_outer_weak(self):
+        bs = bars(VALUES)
+        d = NestedStructure("4h")
+        for b in bs[:3]:
+            d.update(b, ())
+        for c in (d.external, d.internal):
+            q = swing(bs, 1, "high", 2)
+            c.bootstrap["high"] = c.level(q, bs[2].available_at_ms)
+        d.update(bs[3], ())
+        for b in bs[4:9]:
+            d.update(b, ())
+        for c, i in ((d.external, 4), (d.internal, 7)):
+            c.weak = c.level(swing(bs, i, "high", 8), bs[8].available_at_ms)
+            c.pullback = c.extreme_after(c.weak, d.bars)
+        old = d.external.snapshot()
+        events = d.update(bs[9], ())
+        self.assertEqual([(e.scope, e.event.kind) for e in events], [("internal", "BOS")])
+        self.assertEqual(events[0].parent_cycle_id, old["cycle_id"])
+        self.assertEqual(d.external.snapshot()["strong"], old["strong"])
+        self.assertEqual(d.external.snapshot()["weak"], old["weak"])
+
+    def test_proven_child_reversal_qualifies_actual_parent_impulse(self):
+        values = [(110,90,100),(120,105,110),(115,100,108),(130,105,125),
+                  (140,120,135),(150,130,145),(145,128,140),(170,138,166),
+                  (160,110,115)]
+        bs = bars(values)
+        for proven in (True, False):
+            d = NestedStructure("4h")
+            for b in bs[:3]:
+                d.update(b, ())
+            for c in (d.external, d.internal):
+                q = swing(bs, 1, "high", 2)
+                c.bootstrap["high"] = c.level(q, bs[2].available_at_ms)
+            d.update(bs[3], ())
+            d.update(bs[4], ())
+            d.internal.weak = d.internal.level(swing(bs, 4, "high", 4), bs[4].available_at_ms)
+            d.internal.pullback = d.internal.extreme_after(d.internal.weak, d.bars)
+            es = d.update(bs[5], ())
+            self.assertEqual([(e.scope, e.event.kind) for e in es], [("internal", "BOS")])
+            if not proven:
+                d.internal.last_kind = "initial_break"
+            for b in bs[6:8]:
+                d.update(b, ())
+            es = d.update(bs[8], ())
+            self.assertEqual([(e.scope, e.event.kind) for e in es], [("internal", "CHoCH")])
+            state = d.external.snapshot()
+            self.assertEqual(state["strong"]["price_units"], 100)
+            self.assertEqual(state["impulse"]["price_units"], 170)
+            if proven:
+                self.assertEqual(state["weak"]["price_units"], 170)
+                self.assertEqual(state["weak"]["qualified_at_ms"], bs[8].available_at_ms)
+                self.assertEqual(state["weak_evidence"]["child_event_id"], es[0].event.event_id)
+            else:
+                self.assertIsNone(state["weak"])
+
     def test_real_detector_prefix_ownership_and_projection(self):
         rng=random.Random(93)
         vals=[];c=10000
