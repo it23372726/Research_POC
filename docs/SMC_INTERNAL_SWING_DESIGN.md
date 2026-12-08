@@ -78,3 +78,6 @@ open "$report"
 Expected full test total 228 if prior 216 baseline unchanged. For 4H report use --timeframe 4h --start 2021-07-16 --end 2021-08-27 --minute-informed. Minute scans are sequential through the requested endpoint, not arbitrary per-bar fetches. Reports may require substantially more local reads than previous reports. Generated HTML remains inspection only. No retrospective quality annotations are model inputs.
 
 Next acceptance: compare ordinary and minute-informed PW on 15M and 4H, especially two finalized swings on one outside candle, missed baseline-only swings and replay boundaries. Choose base for continuous Internal Structure only after visual review. Preserve independent Swing context and do not equate detector sensitivity with structural significance. Then implement structural qualification and Internal BOS/CHoCH with genuine Strong/Weak lifecycle, keeping external Swing independent. No arbitrary magnitude threshold or elapsed-time reset introduced.
+
+## Checkpoint 6 — first Internal Structure candidate
+User approved moving beyond swing-only work after checkpoint 5 target tests and audit. See [Internal Structure candidate v1](SMC_INTERNAL_STRUCTURE_V1.md) for exact implemented rules, independent audit, comparison and provisional policies. External Swing qualification and multi-timeframe mapping remain future work.

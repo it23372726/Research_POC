@@ -133,3 +133,6 @@
 
 ## Experimental swing checkpoint 5
 - Add separate minute-informed PW candidate for fully separated active outside-bar crossings, sequential read-only audit, 12 isolated tests and optional visual report flag. Independent full-history integrity verified; target integration and visual acceptance pending. No changes to original PW/PC, data or V12.1.3.
+
+## Experimental Internal Structure checkpoint 6
+- Add shared-rule PW/minute-PW Internal Structure candidate, exact break and level provenance, separate structural audit and replay study; 12 new isolated tests and independent reconstructed-history audit pass. Target integration and semantic acceptance pending; reference engine and datasets unchanged.

@@ -226,3 +226,9 @@ The user authorizes separate Python swing-engine experiments before full referen
 - [x] Implement independent conservative minute-informed PW, exact evidence timestamps, full reconstructed-history comparison, 12 regression tests, optional visual study.
 - [ ] Verify new candidate on configured Mac; inspect same-parent two-turn cases, baseline-only swings, ambiguity fallbacks and replay; decide whether to adopt it.
 - [ ] Develop continuous Internal Structure with close-confirmed eligible breaks, protected level provenance and distinct Swing context. Formalize structural rules before implementation; no new custom SMC terminology or arbitrary magnitude thresholds.
+
+### Internal Structure candidate v1
+- [x] Checkpoint 5 target verification (228 tests and audit reproduced); user selects ordinary PW as initial structural input, minute-PW retained.
+- [x] Implement shared-rule close-confirmed Internal BOS/CHoCH, Strong/Weak lifecycle and immutable provenance, independent full-history audit and visual study.
+- [ ] Verify full Mac suite, configured-store audit and visual correctness; inspect transition re-establishment and long internal range behavior; select detector based on structural usefulness.
+- [ ] Formalize Swing Structure qualification, multi-timeframe evidence and causal Internal–Swing relation. Preserve accepted Internal logic separately.
