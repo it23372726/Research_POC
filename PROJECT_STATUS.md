@@ -118,3 +118,6 @@ Mac checkpoint 7: 249 tests and exact responsive audit reproduction; user reject
 
 ## External Swing Structure website checkpoint 9
 User requests main POC full-history inspection. Added experimental PW/minute-PW engine selectors, read-only cached external index, 15M/4H overlays and causal state/event projection, original reports retained. Six new isolated projection tests and eight prior engine tests passed; API/frontend tests added, target suite and browser pending. No external semantic or dataset changes. See docs/SMC_SWING_WORKSPACE.md.
+
+## Swing hierarchy qualification checkpoint 10
+User rejects oversized external v1 scale on website. Added six independent selection-only hierarchy modes (geometric/PW/minute-PW × IT/LT) with causal rank promotion, alternating selected turns and existing website replay projection. Nine isolated core tests and targeted Jan–Mar 2026 geometric/PW diagnostic passed; new projection/frontend tests and full configured audit pending. External v1 and existing detectors/datasets unchanged. No new BOS/CHoCH or protection until scale accepted. See docs/SMC_SWING_HIERARCHY.md.

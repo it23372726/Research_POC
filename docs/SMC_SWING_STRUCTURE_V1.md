@@ -34,3 +34,6 @@ Next: start with external-only 4H visual validation, then 15M. Compare PW and mi
 
 ## Main POC integration — checkpoint 9
 Both candidates are available as separate experimental main-workspace engine selections. Standalone reports retained. See [Swing workspace](SMC_SWING_WORKSPACE.md) for use and limitations. External candidate semantics unchanged.
+
+## Checkpoint 10 — scale selection review
+User identifies oversized 4H ranges and missed cycles. Preserve both v1 variants as unaccepted comparisons. See [Swing hierarchy qualification](SMC_SWING_HIERARCHY.md) for selection-only alternatives and measured latency before implementing new break/protection rules.

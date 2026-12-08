@@ -8,6 +8,13 @@ export const intervalGroups:readonly {label:string;items:readonly Interval[]}[]=
 ];
 export const favoriteIntervals:readonly Interval[]=['1m','5m','15m','1h','4h','1d'];
 export const engineGroups:readonly {label:string;items:readonly {value:EngineId|'off';label:string;short:string}[]}[]=[
+  {label:'Swing hierarchy · selection only',items:[
+    {value:'hierarchy-geometric-it',label:'Geometric · Intermediate (15M + 4H)',short:'Geometric · IT'},
+    {value:'hierarchy-geometric-lt',label:'Geometric · Long-term (15M + 4H)',short:'Geometric · LT'},
+    {value:'hierarchy-pw-it',label:'PW · Intermediate (15M + 4H)',short:'PW · IT'},
+    {value:'hierarchy-pw-lt',label:'PW · Long-term (15M + 4H)',short:'PW · LT'},
+    {value:'hierarchy-minute-pw-it',label:'Minute PW · Intermediate (15M + 4H)',short:'Minute PW · IT'},
+    {value:'hierarchy-minute-pw-lt',label:'Minute PW · Long-term (15M + 4H)',short:'Minute PW · LT'}]},
   {label:'Experimental Swing Structure',items:[
     {value:'external-pw',label:'Swing Structure · PW (15M + 4H)',short:'Swing Structure · PW'},
     {value:'external-minute-pw',label:'Swing Structure · Minute-informed PW (15M + 4H)',short:'Swing Structure · Minute PW'}]},

@@ -250,3 +250,9 @@ The user authorizes separate Python swing-engine experiments before full referen
 - [x] Add PW/minute-PW external engine selectors, cached full-history as-of projection, existing chart/replay integration and six isolated projection tests.
 - [ ] Verify API/cache tests, Mac backend/frontend suites and browser history/replay for both detectors; run checkpoint 8 full external audit.
 - [ ] Visually accept external Swing Structure before revisiting Internal Structure.
+
+### Swing hierarchy qualification
+- [x] User visually confirms website external v1 comparison; reject oversized/frozen range scale for now.
+- [x] Implement geometric/PW/MIPW × IT/LT ranked and alternating selection study, website integration, nine isolated core tests and targeted 2026 diagnostic.
+- [ ] Verify full Mac tests, production build, replay and full configured audit; compare IT/LT on 4H and 15M and review delays/missed movements.
+- [ ] Accept scale qualification before adding external BOS/CHoCH and Strong/Weak roles; then revisit Internal Structure.

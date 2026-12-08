@@ -145,3 +145,6 @@
 
 ## Experimental Swing Structure checkpoint 9
 - Integrate both external v1 candidates into main workspace with separate cached full-history indices, 15M/4H overlays, active levels, optional raw swings, causal replay and inspector provenance. Retain standalone reports and V12.1.3. Six projection tests passed; target API/frontend verification pending.
+
+## Experimental Swing hierarchy checkpoint 10
+- Add six selection-only rank hierarchy modes with independently preserved rank evidence, causally ordered alternating selected turns, website overlays and summary audit. Nine isolated core tests passed; targeted 2026 scan compares geometric/PW. No changes to prior break engines, datasets or dependencies. Target integration and semantic acceptance pending.
