@@ -27,7 +27,7 @@ class AdaptiveStructureTests(unittest.TestCase):
               (145,125,142),(141,124,130),(139,110,112)]
         rows=self.run_fixture(vals,{1:[(0,"high")],2:[(1,"low")],5:[(4,"high")],7:[(6,"low")]})
         a=rows[3][0][0]
-        self.assertEqual((a.event.kind,a.event.protection.price_units),("initial_break",103))
+        self.assertEqual((a.event.kind,a.event.protection.price_units),("initial_break",100))
         b=rows[8][0][0]
         self.assertEqual((b.event.kind,b.event.level.price_units,b.event.protection.price_units),("BOS",140,115))
         c=rows[10][0][0]
@@ -47,6 +47,22 @@ class AdaptiveStructureTests(unittest.TestCase):
         self.assertEqual(rows[9][0],())
         self.assertEqual(rows[10][0][0].basis,"protected_level")
         self.assertEqual(rows[10][0][0].event.kind,"CHoCH")
+
+    def test_reference_reversal_retains_unbroken_protection(self):
+        vals=[(120,100,110),(115,105,110),(125,106,123),
+              (140,125,135),(135,120,125),(139,126,135),
+              (130,110,115),(145,120,142)]
+        rows=self.run_fixture(vals,{1:[(0,"high")],2:[(1,"low")],
+                                    4:[(3,"high")],5:[(4,"low")]})
+        self.assertEqual(rows[5][1]["strong"]["price_units"],100)
+        e=rows[6][0][0]
+        self.assertEqual((e.event.kind,e.basis,e.event.level.price_units),
+                         ("CHoCH","selected_reference",120))
+        self.assertEqual(rows[6][1]["context"]["low"]["price_units"],100)
+        self.assertEqual(rows[6][1]["phase"],"transition")
+        e=rows[7][0][0]
+        self.assertEqual((e.event.kind,e.basis),("Failed CHoCH","protected_level"))
+        self.assertEqual(rows[7][1]["direction"],"bullish")
 
     def test_late_crossed_reference_is_not_replayed(self):
         vals=[(120,100,110),(125,105,123),(119,103,110),(130,105,128)]

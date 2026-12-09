@@ -29,7 +29,10 @@ Each timeframe is independent, with completed parent-close confirmation.
   broken reference through the confirmation candle, exact source minute.
   Strong changes only at a break. Protection on initialization/CHoCH is
   provisional; continuation confirms direction. Intraparent ordering is
-  limited to observed wick source minutes, no inferred tick order.
+  limited to observed wick source minutes, no inferred tick order. If a
+  genuine crossing has no ordered opposing wick, count it, consume crossed
+  references and reset directional state without fabricating protection or
+  emitting a normal structural event.
 - Active same-side reference may be superseded by a newer eligible selected
   turn. Active continuation target is displayed as Weak; the other selected
   reference is Reference High/Low, not automatically Strong. A superseded

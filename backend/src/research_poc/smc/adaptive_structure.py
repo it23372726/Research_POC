@@ -48,7 +48,8 @@ class AdaptiveStructure:
 
     def _extend(self, ref, best, bar):
         p = point(bar, opposite(ref.side))
-        if p.source_minute_ms > ref.source_minute_ms and beyond(ref.price_units, p):
+        if p.source_minute_ms > ref.source_minute_ms and (
+                p.price_units < ref.price_units if ref.side == "high" else p.price_units > ref.price_units):
             return better(best, p)
         return best
 
@@ -139,7 +140,20 @@ class AdaptiveStructure:
                     "Failed CHoCH" if protected_break and self.phase=="transition" else "CHoCH")
             p = self._extreme(ref) if protected_break else self.pullbacks[ref.side]
             if p is None:
-                raise ValueError("missing ordered break protection")
+                # A genuine close crossing without an ordered opposing wick
+                # cannot establish protection. Do not fabricate a level or
+                # retain a disproven directional state; preserve the path.
+                self.notes.append("break_without_ordered_protection")
+                self.direction = None
+                self.phase = "unresolved"
+                self.strong = None
+                for side, r in tuple(self.references.items()):
+                    if beyond(bar.close_units, r):
+                        self.references.pop(side)
+                        self.pullbacks.pop(side)
+                for swing in selected:
+                    self._admit(swing, bar)
+                return ()
             eid = f"adaptive-smc-v1:{self.timeframe}:{self.profile}:{self.segment}:{at}"
             new = Level(p.side,p.price_units,p.origin_ms,p.source_minute_ms,at,None,eid)
             self._retain(self.strong,bar.close_units)
