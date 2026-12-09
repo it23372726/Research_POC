@@ -157,3 +157,6 @@
 
 ## Checkpoint 13 experiment
 - Add adaptive PW leg selection-only profiles, exact causal evidence, replay and diagnostics. Existing engines preserved.
+
+## Checkpoint 14 experiment
+- Add adaptive SMC active progression comparison with close-confirmed BOS/CHoCH, explicit reference/protection basis and retained context; preserve selection-only profiles.

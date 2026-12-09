@@ -272,3 +272,8 @@ The user authorizes separate Python swing-engine experiments before full referen
 - [x] Separate continuous adaptive leg extraction from boundary tracking; compare three prespecified profiles.
 - [ ] Verify suites and full-history selection audit; manually mark expected legs and review confirmation delay.
 - [ ] Only after path acceptance derive BOS/CHoCH and protection, with separate major context.
+
+### Checkpoint 14
+- [x] Implement active adaptive SMC overlay for all three unchanged scale profiles.
+- [ ] Verify full suites, configured audits, compare original and previously frozen chart windows, distinguish reference-only vs proven protection reversal.
+- [ ] Decide accepted scale and boundary semantics; external/internal integration pending.

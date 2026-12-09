@@ -4,17 +4,18 @@ import type {ReferenceVisuals, VisualDrawing} from './referenceVisuals';
 
 export type Developing = {row:Candle; observed_through_ms:number; elapsed_expected_count:number;
   prefix_complete:boolean; annotation:Annotation};
-export type EngineId = 'diagnostic-range' | 'diagnostic-close' | 'reference15-candidate' | 'reference15-history' | 'reference15-primary4' | 'reference15-pine' | 'external-pw' | 'external-minute-pw' | 'hierarchy-geometric-it' | 'hierarchy-geometric-lt' | 'hierarchy-pw-it' | 'hierarchy-pw-lt' | 'hierarchy-minute-pw-it' | 'hierarchy-minute-pw-lt' | 'hierarchy-external-geometric-it' | 'hierarchy-external-geometric-lt' | 'hierarchy-external-pw-it' | 'hierarchy-external-pw-lt' | 'hierarchy-external-minute-pw-it' | 'hierarchy-external-minute-pw-lt' | 'cycle-pw' | 'cycle-minute-pw' | 'adaptive-pw-fine' | 'adaptive-pw-medium' | 'adaptive-pw-coarse';
+export type EngineId = 'diagnostic-range' | 'diagnostic-close' | 'reference15-candidate' | 'reference15-history' | 'reference15-primary4' | 'reference15-pine' | 'external-pw' | 'external-minute-pw' | 'hierarchy-geometric-it' | 'hierarchy-geometric-lt' | 'hierarchy-pw-it' | 'hierarchy-pw-lt' | 'hierarchy-minute-pw-it' | 'hierarchy-minute-pw-lt' | 'hierarchy-external-geometric-it' | 'hierarchy-external-geometric-lt' | 'hierarchy-external-pw-it' | 'hierarchy-external-pw-lt' | 'hierarchy-external-minute-pw-it' | 'hierarchy-external-minute-pw-lt' | 'cycle-pw' | 'cycle-minute-pw' | 'adaptive-pw-fine' | 'adaptive-pw-medium' | 'adaptive-pw-coarse' | 'adaptive-smc-fine' | 'adaptive-smc-medium' | 'adaptive-smc-coarse';
 export const isHierarchyBreakEngine=(id:EngineId|'off')=>id.startsWith('hierarchy-external-');
 export const isHierarchyEngine=(id:EngineId|'off')=>id.startsWith('hierarchy-');
 export const isCycleEngine=(id:EngineId|'off')=>id.startsWith('cycle-');
+export const isAdaptiveStructureEngine=(id:EngineId|'off')=>id.startsWith('adaptive-smc-');
 export const isAdaptiveEngine=(id:EngineId|'off')=>id.startsWith('adaptive-');
 export const isExternalEngine=(id:EngineId|'off')=>id==='external-pw'||id==='external-minute-pw'||isHierarchyEngine(id)||isCycleEngine(id)||isAdaptiveEngine(id);
 export type ExternalSwingDrawing=VisualDrawing & {timeframe:'15m'|'4h';source_minute_ms:number; hierarchy_role?:'ranked'|'selected'; hierarchy_rank?:number; hierarchy_segment?:number; evidence_at_ms?:number; bridge?:boolean; left_anchor_ms?:number|null; right_anchor_ms?:number; adaptive_role?:'raw'|'selected'; adaptive_segment?:number; reversal_source_ms?:number; reversal_price_units?:string; scale?:number; threshold?:number; reversal_magnitude?:number};
 export type StructuralEvent = {event_id:string; kind:string; timeframe:'15m'|'4h'; direction:'above'|'below';
   level_price_units:string; origin_ms:number; qualified_at_ms:number; confirmed_at_ms:number;
   trigger_open_ms:number; reason:string; source_minute_ms?:number|null; geometry?:string; provenance?:string;
-  promoted?:StructuralLevel|null; transition_anchor_ms?:number|null; cycle_scope?:'external'|'internal'; closed_cycle_id?:string|null; next_cycle_id?:string; parent_cycle_id?:string|null; transition_reclaim?:boolean};
+  promoted?:StructuralLevel|null; transition_anchor_ms?:number|null; cycle_scope?:'external'|'internal'; closed_cycle_id?:string|null; next_cycle_id?:string; parent_cycle_id?:string|null; transition_reclaim?:boolean; adaptive_break_basis?:'selected_reference'|'protected_level'};
 export type StructuralLevel = {level_id:string; timeframe:'15m'|'4h'; role:string; price_units:string;
   origin_ms:number; qualified_at_ms:number; source_minute_ms?:number|null; geometry?:string; provenance?:string; cycle_scope?:'external'|'internal'; cycle_id?:string; parent_cycle_id?:string|null};
 export type Snapshot = {at_ms:number; decision_state:string; context_state:string;
@@ -22,7 +23,7 @@ export type Snapshot = {at_ms:number; decision_state:string; context_state:strin
 export type EngineResult = {available:false; reason:string} | {available:true; in_range:boolean;
   diagnostic_only:boolean; reference_parity_verified?:boolean; research_accepted?:boolean; tick_units?:number; initialization_profile?:string; primary_mode?:string; settings?:Record<string,number>; primary_settings?:Record<string,number|boolean>; reference_source_sha256?:string; engine_id:EngineId; run_fingerprint:string; start_ms:number; end_ms:number;
   as_of_ms:number; canonical_fingerprint:string; derived_fingerprint:string; quality_fingerprint:string|null;
-  snapshot:Snapshot|null; events:StructuralEvent[]; reference_visuals?:ReferenceVisuals|null; external_version?:number; external_swings?:ExternalSwingDrawing[]; hierarchy_rank?:number; hierarchy_method?:string; selection_only?:boolean; cycle_version?:number; adaptive_version?:number; adaptive_profile?:string; adaptive_window?:number; adaptive_warmup?:number; adaptive_multiplier?:number};
+  snapshot:Snapshot|null; events:StructuralEvent[]; reference_visuals?:ReferenceVisuals|null; external_version?:number; external_swings?:ExternalSwingDrawing[]; hierarchy_rank?:number; hierarchy_method?:string; selection_only?:boolean; cycle_version?:number; adaptive_version?:number; adaptive_profile?:string; adaptive_window?:number; adaptive_warmup?:number; adaptive_multiplier?:number; adaptive_structure_version?:number};
 const widths:Record<Interval,number>={'1m':60000,'5m':300000,'15m':900000,'30m':1800000,
   '1h':3600000,'2h':7200000,'4h':14400000,'1d':86400000,'1w':604800000};
 export function bucketStart(t:number, tf:Interval):number {
@@ -121,9 +122,10 @@ function checkExternal(r:EngineResult,id:EngineId,cutoff:number,meta:Metadata):v
       !Array.isArray(r.events)||!Array.isArray(r.external_swings)||r.reference_visuals!=null||
       (!r.in_range&&(r.events.length>0||r.external_swings.length>0||r.snapshot!==null)))
     throw Error('External engine response identity mismatch');
-  const cycle=isCycleEngine(id),adaptive=isAdaptiveEngine(id);
-  const profile=id.slice('adaptive-pw-'.length), multiplier=({fine:1.5,medium:2.5,coarse:4} as Record<string,number>)[profile];
-  if(adaptive?(r.adaptive_version!==1||r.adaptive_profile!==profile||r.adaptive_multiplier!==multiplier||r.adaptive_window!==31||r.adaptive_warmup!==15||r.selection_only!==true||r.events.length!==0||(r.snapshot?.levels.length??0)!==0):[r.adaptive_version,r.adaptive_profile,r.adaptive_multiplier,r.adaptive_window,r.adaptive_warmup].some(x=>x!==undefined))throw Error('Adaptive selection identity mismatch');
+  const cycle=isCycleEngine(id),adaptive=isAdaptiveEngine(id),adaptiveSMC=isAdaptiveStructureEngine(id);
+  const profile=id.slice(adaptiveSMC?'adaptive-smc-'.length:'adaptive-pw-'.length), multiplier=({fine:1.5,medium:2.5,coarse:4} as Record<string,number>)[profile];
+  if(adaptive?(r.adaptive_version!==1||r.adaptive_profile!==profile||r.adaptive_multiplier!==multiplier||r.adaptive_window!==31||r.adaptive_warmup!==15||r.selection_only!==!adaptiveSMC||(!adaptiveSMC&&(r.events.length!==0||(r.snapshot?.levels.length??0)!==0))):[r.adaptive_version,r.adaptive_profile,r.adaptive_multiplier,r.adaptive_window,r.adaptive_warmup].some(x=>x!==undefined))throw Error('Adaptive selection identity mismatch');
+  if(adaptiveSMC?r.adaptive_structure_version!==1:r.adaptive_structure_version!==undefined)throw Error('Unexpected adaptive structure version');
   if(cycle?r.cycle_version!==1:r.cycle_version!==undefined)throw Error('Unexpected cycle version');
   const scope=(v:unknown)=>v==='external'||v==='internal';
   const cid=(v:unknown)=>typeof v==='string'&&v.length>0;
@@ -140,8 +142,8 @@ function checkExternal(r:EngineResult,id:EngineId,cutoff:number,meta:Metadata):v
   };
   const level=(l:StructuralLevel,at:number)=>l&&geo(l,l.qualified_at_ms)&&safe(l.qualified_at_ms)&&
     l.qualified_at_ms<=at&&exact(l.price_units)&&typeof l.level_id==='string'&&
-    /^(Strong|Weak|Developing) (High|Low)$/.test(l.role)&&
-    /^external_(strong|weak|developing)_(bullish|bearish)$/.test(l.provenance??'')&&
+    (adaptiveSMC?/^(Strong|Weak|Reference|Context) (High|Low)$/:/^(Strong|Weak|Developing) (High|Low)$/).test(l.role)&&
+    (adaptiveSMC?/^external_(strong|weak|reference|context)_(bullish|bearish)$/:/^external_(strong|weak|developing)_(bullish|bearish)$/).test(l.provenance??'')&&
     l.provenance?.startsWith('external_'+l.role.split(' ')[0].toLowerCase()+'_')&&
     (cycle?scope(l.cycle_scope)&&cid(l.cycle_id)&&parent(l.parent_cycle_id)&&(l.cycle_scope!=='external'||l.parent_cycle_id===null):l.cycle_scope===undefined&&l.cycle_id===undefined&&l.parent_cycle_id===undefined);
   const seen=new Set<string>();let previous=-1;
@@ -152,8 +154,9 @@ function checkExternal(r:EngineResult,id:EngineId,cutoff:number,meta:Metadata):v
       seen.has(k)||!safe(e.qualified_at_ms)||e.qualified_at_ms>=e.confirmed_at_ms||
       !geo(e,e.qualified_at_ms)||!safe(e.trigger_open_ms)||e.trigger_open_ms+w!==e.confirmed_at_ms||
       !exact(e.level_price_units)||!['above','below'].includes(e.direction)||
-      !(cycle?['BOS','CHoCH','Failed CHoCH','initial_break']:['BOS','CHoCH','initial_break']).includes(e.kind)||e.provenance!=='external_swing'||
+      !((cycle||adaptiveSMC)?['BOS','CHoCH','Failed CHoCH','initial_break']:['BOS','CHoCH','initial_break']).includes(e.kind)||e.provenance!=='external_swing'||
       (cycle?(!scope(e.cycle_scope)||!parent(e.closed_cycle_id)||!cid(e.next_cycle_id)||e.next_cycle_id!==e.event_id||!parent(e.parent_cycle_id)||(e.cycle_scope==='external'&&e.parent_cycle_id!==null)||e.transition_reclaim!==(e.kind==='Failed CHoCH')||(e.kind==='initial_break')!==(e.closed_cycle_id===null)||e.closed_cycle_id===e.next_cycle_id):e.cycle_scope!==undefined)||
+      (adaptiveSMC?(!['selected_reference','protected_level'].includes(e.adaptive_break_basis??'')||(e.kind==='Failed CHoCH'&&e.adaptive_break_basis!=='protected_level')||(e.adaptive_break_basis==='protected_level'&&!['CHoCH','Failed CHoCH'].includes(e.kind))):e.adaptive_break_basis!==undefined)||
       typeof e.event_id!=='string'||typeof e.reason!=='string'||!e.promoted||
       !level(e.promoted,e.confirmed_at_ms)||e.promoted.timeframe!==e.timeframe||
       (cycle&&(e.promoted.cycle_scope!==e.cycle_scope||e.promoted.cycle_id!==e.next_cycle_id||e.promoted.parent_cycle_id!==e.parent_cycle_id))||
