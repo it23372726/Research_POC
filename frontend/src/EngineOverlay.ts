@@ -64,11 +64,11 @@ export class EngineOverlay implements ISeriesPrimitive {
         // The selected hierarchy path is separate from raw rank observations.
         // Never join points across a source-data discontinuity.
         for(const tf of ['15m','4h']){
-          const selected=(this.drawings as ExternalSwingDrawing[]).filter(v=>v.hierarchy_role==='selected'&&v.timeframe===tf)
+          const selected=(this.drawings as ExternalSwingDrawing[]).filter(v=>(v.hierarchy_role==='selected'||v.adaptive_role==='selected')&&v.timeframe===tf)
             .sort((a,b)=>a.source_minute_ms-b.source_minute_ms);
           c.strokeStyle='rgba(150,164,184,.7)';c.lineWidth=tf==='4h'?1.8:1.1;c.setLineDash([]);
           for(let i=1;i<selected.length;i++){
-            const a=selected[i-1],b=selected[i];if(a.hierarchy_segment!==b.hierarchy_segment)continue;
+            const a=selected[i-1],b=selected[i];if(a.hierarchy_segment!==b.hierarchy_segment||a.adaptive_segment!==b.adaptive_segment)continue;
             const ax=x(a.source_minute_ms),bx=x(b.source_minute_ms),ay=this.series.priceToCoordinate(Number(a.price_units)/10**this.scale),by=this.series.priceToCoordinate(Number(b.price_units)/10**this.scale);
             if(ax===null||bx===null||ay===null||by===null||ax<0||bx<0)continue;
             c.beginPath();c.moveTo(ax,ay);c.lineTo(bx,by);c.stroke();
@@ -83,7 +83,7 @@ export class EngineOverlay implements ISeriesPrimitive {
           }else{
             const a=x(v.provenance==='external_raw'&&'source_minute_ms' in v&&typeof v.source_minute_ms==='number'?v.source_minute_ms:v.origin_ms),y=this.series.priceToCoordinate(Number(v.price_units)/10**this.scale);
             if(a===null||a<0||a>mediaSize.width||y===null)continue;
-            if('hierarchy_role' in v){c.fillStyle=color;c.beginPath();c.arc(a,y,2.7,0,2*Math.PI);c.fill();}
+            if('hierarchy_role' in v||'adaptive_role' in v){c.fillStyle=color;c.beginPath();c.arc(a,y,2.7,0,2*Math.PI);c.fill();}
             queue(a,y+(v.side===1?-8:15),v.label,color,v.side===-1,false,false,3);
           }
         }

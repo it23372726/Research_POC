@@ -10,7 +10,7 @@ test('grouped timeframe menu retains every supported interval exactly once',()=>
 });
 test('engine categories preserve both reference profiles and diagnostic selectors',()=>{
  const values=engineGroups.flatMap(g=>g.items.map(i=>i.value));
- assert.deepEqual(values,['cycle-pw','cycle-minute-pw','hierarchy-external-geometric-it','hierarchy-external-geometric-lt','hierarchy-external-pw-it','hierarchy-external-pw-lt','hierarchy-external-minute-pw-it','hierarchy-external-minute-pw-lt','hierarchy-geometric-it','hierarchy-geometric-lt','hierarchy-pw-it','hierarchy-pw-lt','hierarchy-minute-pw-it','hierarchy-minute-pw-lt','external-pw','external-minute-pw','reference15-primary4','reference15-pine','reference15-history','reference15-candidate','diagnostic-range','diagnostic-close','off']);
+ assert.deepEqual(values,['adaptive-pw-fine','adaptive-pw-medium','adaptive-pw-coarse','cycle-pw','cycle-minute-pw','hierarchy-external-geometric-it','hierarchy-external-geometric-lt','hierarchy-external-pw-it','hierarchy-external-pw-lt','hierarchy-external-minute-pw-it','hierarchy-external-minute-pw-lt','hierarchy-geometric-it','hierarchy-geometric-lt','hierarchy-pw-it','hierarchy-pw-lt','hierarchy-minute-pw-it','hierarchy-minute-pw-lt','external-pw','external-minute-pw','reference15-primary4','reference15-pine','reference15-history','reference15-candidate','diagnostic-range','diagnostic-close','off']);
  assert.notEqual(engineLabel('reference15-primary4'),engineLabel('reference15-pine'));
  assert.match(engineLabel('diagnostic-close'),/Diagnostic/);
 });

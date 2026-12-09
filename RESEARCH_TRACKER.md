@@ -267,3 +267,8 @@ The user authorizes separate Python swing-engine experiments before full referen
 - [x] Implement separate concurrent cycle candidate with fixed external Weak, internal ownership and replay projection; retain previous engines.
 - [ ] Verify synthetic tests, full Mac suites/build, both full-history audits and known chart periods. Inspect qualification delay, protection, child/parent lifecycle and long internal ranges.
 - [ ] Decide if further persistent scale / explicit primary-context promotion needed. No silent promotion or downstream release.
+
+### Checkpoint 13
+- [x] Separate continuous adaptive leg extraction from boundary tracking; compare three prespecified profiles.
+- [ ] Verify suites and full-history selection audit; manually mark expected legs and review confirmation delay.
+- [ ] Only after path acceptance derive BOS/CHoCH and protection, with separate major context.

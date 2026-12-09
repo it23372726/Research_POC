@@ -8,6 +8,10 @@ export const intervalGroups:readonly {label:string;items:readonly Interval[]}[]=
 ];
 export const favoriteIntervals:readonly Interval[]=['1m','5m','15m','1h','4h','1d'];
 export const engineGroups:readonly {label:string;items:readonly {value:EngineId|'off';label:string;short:string}[]}[]=[
+  {label:'Adaptive Legs · selection only',items:[
+    {value:'adaptive-pw-fine',label:'Adaptive Legs · Fine (1.5×)',short:'Adaptive Legs · Fine'},
+    {value:'adaptive-pw-medium',label:'Adaptive Legs · Medium (2.5×)',short:'Adaptive Legs · Medium'},
+    {value:'adaptive-pw-coarse',label:'Adaptive Legs · Coarse (4×)',short:'Adaptive Legs · Coarse'}]},
   {label:'Nested Cycles · experimental',items:[
     {value:'cycle-pw',label:'Nested Cycles · PW (15M + 4H)',short:'Nested Cycles · PW'},
     {value:'cycle-minute-pw',label:'Nested Cycles · Minute PW (15M + 4H)',short:'Nested Cycles · Minute PW'}]},

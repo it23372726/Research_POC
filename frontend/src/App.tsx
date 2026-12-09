@@ -3,7 +3,7 @@ import { extendWindow, startWindow, readPreferences, windowLimit } from './windo
 import {eligibleFrame,frameReady,advanceWindow,inspectorWidth} from './replayFrame';
 import type {Frame} from './replayFrame';
 import type { CandleWindow, Direction } from './window';
-import { checkedDeveloping, checkedEngine, enginePath, eventLineOrigin, isExternalEngine, isHierarchyEngine, isHierarchyBreakEngine, isCycleEngine } from './replay';
+import { checkedDeveloping, checkedEngine, enginePath, eventLineOrigin, isExternalEngine, isHierarchyEngine, isHierarchyBreakEngine, isCycleEngine, isAdaptiveEngine } from './replay';
 import type { Developing, EngineId, EngineResult } from './replay';
 import {visibleDrawings} from './referenceVisuals';
 import {ReferenceRuns} from './ReferenceRuns';
@@ -66,7 +66,7 @@ function Inspector({row, annotation, meta, partial, engine, engineError, showDas
     <div className="section-title">Market engine</div>
     {engineError ? <p className="error">{engineError}</p> : !engine ? <p className="muted small">No engine selected.</p> :
       !engine.available ? <p className="muted small">{engine.reason}</p> :
-      <><p className="warning small">{engine.diagnostic_only ? "Diagnostic only · NOT SMC" : isCycleEngine(engine.engine_id)?"Nested Cycles · experimental · not accepted":isHierarchyBreakEngine(engine.engine_id)?"Hierarchy Swing Structure · experimental · not accepted":isHierarchyEngine(engine.engine_id)?"Swing hierarchy · selection only · not accepted":isExternalEngine(engine.engine_id)?"Experimental Swing Structure · not accepted":((engine.engine_id==="reference15-primary4"||engine.engine_id==="reference15-pine")?"V12.1.3 15M + 4H Goal 1 candidate · parity not verified":"V12.1.3 15M candidate · parity not verified")}</p>
+      <><p className="warning small">{engine.diagnostic_only ? "Diagnostic only · NOT SMC" : isAdaptiveEngine(engine.engine_id)?"Adaptive Legs · selection only · not accepted":isCycleEngine(engine.engine_id)?"Nested Cycles · experimental · not accepted":isHierarchyBreakEngine(engine.engine_id)?"Hierarchy Swing Structure · experimental · not accepted":isHierarchyEngine(engine.engine_id)?"Swing hierarchy · selection only · not accepted":isExternalEngine(engine.engine_id)?"Experimental Swing Structure · not accepted":((engine.engine_id==="reference15-primary4"||engine.engine_id==="reference15-pine")?"V12.1.3 15M + 4H Goal 1 candidate · parity not verified":"V12.1.3 15M candidate · parity not verified")}</p>
       <p className="small">{engine.engine_id}{engine.primary_mode ? " · "+engine.primary_mode : ""}{engine.initialization_profile ? " · "+engine.initialization_profile.replaceAll("_"," ") : ""}{engine.tick_units ? " · tick "+formatUnits(String(engine.tick_units),meta.price_scale) : ""}</p><code>{engine.run_fingerprint}</code>
       <p className="small muted">Coverage: {utc(engine.start_ms)} to {utc(engine.end_ms)}</p>
       {tab==="data"&&engine.settings&&<details><summary>Run settings (immutable)</summary><dl>{Object.entries({...engine.settings,...Object.fromEntries(Object.entries(engine.primary_settings??{}).map(([k,v])=>["4H "+k,v]))}).map(([k,v])=><div key={k}><dt>{k.replaceAll("_"," ")}</dt><dd>{String(v)}</dd></div>)}</dl>{engine.reference_source_sha256&&<><p className="small muted">Pine source hash</p><code>{engine.reference_source_sha256}</code></>}</details>}
@@ -141,6 +141,7 @@ function Workspace({meta}: {meta: Metadata}) {
   const path=queryPath(tf,cutoff,pos);
   const external=isExternalEngine(engineId);
   const cycles=isCycleEngine(engineId);
+  const adaptive=isAdaptiveEngine(engineId);
   const hierarchy=isHierarchyEngine(engineId);
   const hierarchyBreaks=isHierarchyBreakEngine(engineId);
   const combined=engineId==='reference15-primary4'||engineId==='reference15-pine';
@@ -228,6 +229,13 @@ function Workspace({meta}: {meta: Metadata}) {
   const events=useMemo(()=>engine?.available&&engine.in_range?engine.events.filter(e=>enabled(e.timeframe)&&cycleEnabled(e.cycle_scope)&&e.confirmed_at_ms>=displayStart):[],[engine,enabled,displayStart,cycles,cycleOuter,cycleInner]);
   const levels=useMemo(()=>engine?.available&&engine.in_range&&!visual?(engine.snapshot?.levels??[]).filter(l=>enabled(l.timeframe)&&cycleEnabled(l.cycle_scope)&&(!external||(l.role.startsWith('Developing')?candidates:weakStrong))):[],[engine,visual,enabled,external,candidates,weakStrong,cycles,cycleOuter,cycleInner]);
   const drawings=useMemo(()=>{
+    if(adaptive){
+      if(!engine?.available||!engine.in_range)return [];
+      const all=(engine.external_swings??[]).filter(s=>enabled(s.timeframe));
+      const selected=candidates?all.filter(s=>s.adaptive_role==='selected'):[];
+      const used=new Set(selected.map(s=>s.timeframe+':'+s.source_minute_ms+':'+s.side));
+      return [...selected,...(swings?all.filter(s=>s.adaptive_role==='raw'&&!used.has(s.timeframe+':'+s.source_minute_ms+':'+s.side)):[])];
+    }
     if(hierarchy){
       if(!engine?.available||!engine.in_range)return [];
       const all=(engine.external_swings??[]).filter(s=>enabled(s.timeframe));
@@ -236,7 +244,7 @@ function Workspace({meta}: {meta: Metadata}) {
       return [...selected,...(swings?all.filter(s=>s.hierarchy_role==='ranked'&&!used.has(s.timeframe+':'+s.source_minute_ms+':'+s.side)):[])];
     }
     return external?(engine?.available&&swings?(engine.external_swings??[]).filter(s=>enabled(s.timeframe)):[]):visual?visibleDrawings(visual,{start:displayStart,weakStrong,swings,candidates}):[];
-  },[hierarchy,external,engine,enabled,visual,displayStart,weakStrong,swings,candidates]);
+  },[adaptive,hierarchy,external,engine,enabled,visual,displayStart,weakStrong,swings,candidates]);
   const goTo = useCallback((value: number) => {
     setCutoff(Math.max(meta.first_ms, Math.min(meta.cutoff_ms, value)));
     setDate(inputUtc(Math.max(meta.first_ms, Math.min(meta.cutoff_ms, value))));
@@ -312,7 +320,7 @@ function Workspace({meta}: {meta: Metadata}) {
     <header className="workspace-toolbar" aria-label="Chart toolbar">
       <div className="toolbar-group identity-group"><span className="brand-mark" title="Research POC · Market Structure Lab">R</span><div className="symbol-lockup"><strong>{meta.symbol}</strong><span>PERPETUAL · BINANCE</span></div></div>
       <div className="toolbar-group"><TimeframePicker value={tf} onChange={t=>{setPlaying(false);setTf(t);setPos(latest);setFollow(true);viewportAnchor.current=null;setSelected(null);setHovered(null);setChoosingReplay(false);}}/></div>
-      <div className="toolbar-group engine-group"><EnginePicker value={engineId} onChange={id=>{setPlaying(false);setDisplayStartOverride(null);if(isExternalEngine(id)&&!external){setOverlay15(tf!=='4h');setOverlay4h(tf==='4h');setSwings(false);}if(isHierarchyEngine(id)!==hierarchy||isHierarchyBreakEngine(id)!==hierarchyBreaks){setSwings(false);setCandidates(!isHierarchyBreakEngine(id));setWeakStrong(true);}setEngineId(id);}}/><ToolButton disabled={external} icon="settings" label="Reference engine settings / runs" onClick={()=>{setPlaying(false);setChoosingReplay(false);setShowRuns(true);}}/></div>
+      <div className="toolbar-group engine-group"><EnginePicker value={engineId} onChange={id=>{setPlaying(false);setDisplayStartOverride(null);if(isExternalEngine(id)&&!external){setOverlay15(tf!=='4h');setOverlay4h(tf==='4h');setSwings(false);}if(isAdaptiveEngine(id)!==adaptive){setSwings(false);setCandidates(true);}if(isHierarchyEngine(id)!==hierarchy||isHierarchyBreakEngine(id)!==hierarchyBreaks){setSwings(false);setCandidates(!isHierarchyBreakEngine(id));setWeakStrong(true);}setEngineId(id);}}/><ToolButton disabled={external} icon="settings" label="Reference engine settings / runs" onClick={()=>{setPlaying(false);setChoosingReplay(false);setShowRuns(true);}}/></div>
       <div className="toolbar-group replay-group"><ToolButton icon="replay" label="Replay" text pressed={replayOpen} onClick={toggleReplay}/></div>
       <div className="toolbar-spacer"/>
       <div className="toolbar-group toolbar-end">
@@ -334,7 +342,7 @@ function Workspace({meta}: {meta: Metadata}) {
           <button className="indicator-toggle" aria-pressed={overlay15} onClick={()=>setOverlay15(v=>!v)}>15M</button>
           <button className="indicator-toggle" disabled={engineId==='reference15-history'||engineId==='reference15-candidate'} aria-pressed={overlay4h&&engineId!=='reference15-history'&&engineId!=='reference15-candidate'} onClick={()=>setOverlay4h(v=>!v)}>4H</button>
           {engine?.available&&engine.initialization_profile&&<span className="indicator-mode">{engine.primary_mode==='choch_only'?'CHoCH-only':engine.primary_mode??'Reference'}</span>}
-          {engineId!=='off'&&<span className="indicator-message" title={error??(!engine?'Loading engine output':!engine.available?engine.reason:!engine.in_range?'Outside selected engine run coverage':engine.diagnostic_only?'Diagnostic output only — NOT SMC':hierarchyBreaks?'Hierarchy Swing Structure · validation pending':hierarchy?'Swing hierarchy · scale selection only':external?'Experimental Swing Structure · visual validation pending':'Reference candidate · parity pending')}>{error?'Engine request failed':!engine?'Loading engine…':!engine.available?engine.reason:!engine.in_range?'Outside run coverage':engine.diagnostic_only?'Diagnostic only · NOT SMC':hierarchyBreaks?'Hierarchy Swing Structure':hierarchy?'Swing hierarchy · no BOS/CHoCH yet':external?'Experimental Swing Structure':'Reference candidate · parity pending'}</span>}
+          {engineId!=='off'&&<span className="indicator-message" title={error??(!engine?'Loading engine output':!engine.available?engine.reason:!engine.in_range?'Outside selected engine run coverage':engine.diagnostic_only?'Diagnostic output only — NOT SMC':adaptive?'Adaptive Legs · selection only':hierarchyBreaks?'Hierarchy Swing Structure · validation pending':hierarchy?'Swing hierarchy · scale selection only':external?'Experimental Swing Structure · visual validation pending':'Reference candidate · parity pending')}>{error?'Engine request failed':!engine?'Loading engine…':!engine.available?engine.reason:!engine.in_range?'Outside run coverage':engine.diagnostic_only?'Diagnostic only · NOT SMC':adaptive?'Adaptive Legs · selection only':hierarchyBreaks?'Hierarchy Swing Structure':hierarchy?'Swing hierarchy · no BOS/CHoCH yet':external?'Experimental Swing Structure':'Reference candidate · parity pending'}</span>}
         </div>
         {choosingReplay&&<div className="replay-pick-banner">Choose a completed candle. Replay starts at its opening time, with that candle hidden. <button onClick={()=>{setChoosingReplay(false);setDateError('');}}>Cancel (Esc)</button></div>}
 
@@ -377,15 +385,16 @@ function Workspace({meta}: {meta: Metadata}) {
             <p className="muted small">Developing candles contain completed 1M observations only; they are not structural inputs.</p>
           </>:<>
             <h3>Structural events</h3>
-            <label className="settings-row"><span>{hierarchyBreaks?'15M Swing BOS / CHoCH':hierarchy?'15M hierarchy':external?'15M Swing BOS / CHoCH':'15M BOS / CHoCH / Failed CHoCH'}</span><input type="checkbox" checked={overlay15} onChange={e=>setOverlay15(e.target.checked)}/></label>
-            <label className="settings-row"><span>{hierarchyBreaks?'4H Swing BOS / CHoCH':hierarchy?'4H hierarchy':external?'4H Swing BOS / CHoCH':'4H BOS / CHoCH / Failed CHoCH'}</span><input type="checkbox" disabled={engineId==='reference15-history'||engineId==='reference15-candidate'} checked={overlay4h&&engineId!=='reference15-history'&&engineId!=='reference15-candidate'} onChange={e=>setOverlay4h(e.target.checked)}/></label>
+            <label className="settings-row"><span>{adaptive?'15M adaptive legs':hierarchyBreaks?'15M Swing BOS / CHoCH':hierarchy?'15M hierarchy':external?'15M Swing BOS / CHoCH':'15M BOS / CHoCH / Failed CHoCH'}</span><input type="checkbox" checked={overlay15} onChange={e=>setOverlay15(e.target.checked)}/></label>
+            <label className="settings-row"><span>{adaptive?'4H adaptive legs':hierarchyBreaks?'4H Swing BOS / CHoCH':hierarchy?'4H hierarchy':external?'4H Swing BOS / CHoCH':'4H BOS / CHoCH / Failed CHoCH'}</span><input type="checkbox" disabled={engineId==='reference15-history'||engineId==='reference15-candidate'} checked={overlay4h&&engineId!=='reference15-history'&&engineId!=='reference15-candidate'} onChange={e=>setOverlay4h(e.target.checked)}/></label>
             {hierarchy&&<><h3>Swing hierarchy</h3>
               {hierarchyBreaks&&<label className="settings-row"><span>Strong / Weak levels</span><input type="checkbox" checked={weakStrong} onChange={e=>setWeakStrong(e.target.checked)}/></label>}
               <label className="settings-row"><span>Alternating selected swings</span><input type="checkbox" checked={candidates} onChange={e=>setCandidates(e.target.checked)}/></label>
               <label className="settings-row"><span>Ranked ITH/ITL or LTH/LTL observations</span><input type="checkbox" checked={swings} onChange={e=>setSwings(e.target.checked)}/></label>
               <p className="muted small">Selected points may include a lower-rank intervening turn. Selection-only modes omit protection and breaks; Swing Structure modes show experimental BOS/CHoCH and Strong/Weak.</p>
             </>}
-            {external&&!hierarchy&&<><h3>{cycles?'Nested Cycles':'Experimental Swing Structure'}</h3>
+            {adaptive&&<><h3>Adaptive structural legs</h3><label className="settings-row"><span>Selected alternating path</span><input type="checkbox" checked={candidates} onChange={e=>setCandidates(e.target.checked)}/></label><label className="settings-row"><span>Raw PW observations</span><input type="checkbox" checked={swings} onChange={e=>setSwings(e.target.checked)}/></label><p className="muted small">Selection only. No BOS, CHoCH, Strong or Weak.</p></>}
+            {external&&!hierarchy&&!adaptive&&<><h3>{cycles?'Nested Cycles':'Experimental Swing Structure'}</h3>
                {cycles&&<><label className="settings-row"><span>External cycle (solid)</span><input type="checkbox" checked={cycleOuter} onChange={e=>setCycleOuter(e.target.checked)}/></label><label className="settings-row"><span>Internal cycle (dashed)</span><input type="checkbox" checked={cycleInner} onChange={e=>setCycleInner(e.target.checked)}/></label></>}
               <label className="settings-row"><span>Weak / Strong lines</span><input type="checkbox" checked={weakStrong} onChange={e=>setWeakStrong(e.target.checked)}/></label>
               <label className="settings-row"><span>Raw HH / HL / LH / LL labels</span><input type="checkbox" checked={swings} onChange={e=>setSwings(e.target.checked)}/></label>

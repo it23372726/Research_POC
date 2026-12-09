@@ -154,3 +154,6 @@
 
 ## Experimental checkpoint 12
 - Add concurrent nested structural cycles, exact impulse Weak qualification and separate internal/outer chart overlays. Experimental; no acceptance or reference changes.
+
+## Checkpoint 13 experiment
+- Add adaptive PW leg selection-only profiles, exact causal evidence, replay and diagnostics. Existing engines preserved.

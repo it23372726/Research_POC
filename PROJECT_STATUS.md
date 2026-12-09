@@ -127,3 +127,6 @@ User visually approves hierarchy candidates for further investigation but identi
 
 ## Concurrent structural cycles checkpoint 12
 User rejects rank-only Weak supersession inside the active external range. New experimental PW/MIPW concurrent external/internal cycle candidate, immutable own boundaries, exact impulse and correction evidence, explicit reclaim and temporal ownership. Existing candidates retained. See docs/SMC_NESTED_CYCLES.md. Regression, configured full-history and browser acceptance remain to be verified. No research acceptance.
+
+## Checkpoint 13 — Adaptive leg selection
+Nested V1 rejected for oversized structures despite green suites. Added three independent adaptive PW selection-only modes, prior rolling median log-leg scale, separate chart overlays and audit. Full test and chart review pending. See docs/SMC_ADAPTIVE_LEGS.md.
