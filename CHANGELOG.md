@@ -163,3 +163,6 @@
 
 ## Checkpoint 15 experiment
 - Add Adaptive SMC V2 lifecycle with explicit initial/reset, transition, confirmed and reference-only breaks; original paths and V1 unchanged.
+
+## Checkpoint 16
+- Add range-owned Swing + Internal PW/MIPW; simplify normal selector to retained baselines and new candidates. Archive older experiments in code/API, not deleted. V12.1.3 remains standalone.

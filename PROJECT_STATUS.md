@@ -136,3 +136,6 @@ Checkpoint 13 passed full suites and configured audits; user prefers fine/medium
 
 ## Checkpoint 15 — Adaptive SMC lifecycle V2
 Fine preferred visually, V1 screenshot exposed reference reversal mutating primary phase/protection. V2 separate confirmed/provisional/active states, phase-owned target and invalidation, optional reference events. V1 and paths preserved; verification pending. See docs/SMC_ADAPTIVE_LIFECYCLE.md.
+
+## Checkpoint 16 — Range-owned structure
+Adaptive V2 rejected; preserve prior candidates but hide rejected experiments from normal selector. Add unchanged PW/MIPW Swing parents with range-owned child instances on both timeframes, 15M continuous, causal range ownership and containment diagnostics. V12.1.3 baseline retained; V12-specific child adapter deferred. See docs/SMC_RANGE_OWNED.md. Verification pending.

@@ -282,3 +282,8 @@ The user authorizes separate Python swing-engine experiments before full referen
 - [x] Add lifecycle-aware adaptive V2 comparisons; prevent ordinary CHoCH before BOS and during transition.
 - [ ] Run suites and fine configured audit, compare screenshot sequence, confirm responsiveness remains acceptable.
 - [ ] Resolve multiscale context and accepted protection/target policy before downstream use.
+
+### Checkpoint 16
+- [x] Implement range-owned PW/MIPW child structure and simplify normal engine selector without deleting experiments.
+- [ ] Run complete suites, full-history audits and visual parent parity; inspect child coverage, containment reset rate and frozen ranges.
+- [ ] Evaluate V12-specific child adapter after PW/MIPW ownership validated.
