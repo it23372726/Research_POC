@@ -49,7 +49,7 @@ Only V12.1.3 full-history and fixed Pine baseline, Swing PW, Swing Minute PW,
 Range-owned PW, Range-owned Minute PW and off are visible in the normal
 selector. Rejected experiments are preserved in repository/API for
 reproducibility, not deleted. In range-owned modes, solid Swing and dashed
-internal overlays independently toggle; timeframe switches apply to both.
+internal overlays have four independent layer toggles (4H Swing/Internal, 15M Swing/Internal); the existing timeframe switches also gate each pair. Raw observations and developing extremes are hidden initially when entering the new mode.
 No external research acceptance or Pine parity claim.
 
 ## Validate

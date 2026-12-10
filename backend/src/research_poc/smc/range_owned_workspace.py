@@ -152,9 +152,8 @@ class RangeIndex(ExternalIndex):
         r=super().project(start,end,cutoff)
         # 15M never resets because 4H changes. Associate the 4H context
         # actually available at the event close, including simultaneous close.
-        for e in r["events"]:
-            if e["timeframe"]=="15m":
-                e["context4h_range_id"]=self.series["4h"].owner_at(e["confirmed_at_ms"])
+        r["events"]=[{**e,"context4h_range_id":self.series["4h"].owner_at(e["confirmed_at_ms"])}
+                     if e["timeframe"]=="15m" else e for e in r["events"]]
         r.update(range_version=VERSION,cycle_version=1)
         return r
 
