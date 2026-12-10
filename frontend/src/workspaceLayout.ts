@@ -8,7 +8,11 @@ export const intervalGroups:readonly {label:string;items:readonly Interval[]}[]=
 ];
 export const favoriteIntervals:readonly Interval[]=['1m','5m','15m','1h','4h','1d'];
 export const engineGroups:readonly {label:string;items:readonly {value:EngineId|'off';label:string;short:string}[]}[]=[
-  {label:'Adaptive SMC · experimental',items:[
+  {label:'Adaptive SMC V2 · lifecycle',items:[
+    {value:'adaptive-smc-v2-fine',label:'Adaptive SMC V2 · Fine (1.5×)',short:'Adaptive V2 · Fine'},
+    {value:'adaptive-smc-v2-medium',label:'Adaptive SMC V2 · Medium (2.5×)',short:'Adaptive V2 · Medium'},
+    {value:'adaptive-smc-v2-coarse',label:'Adaptive SMC V2 · Coarse (4×)',short:'Adaptive V2 · Coarse'}]},
+  {label:'Adaptive SMC V1 · experimental',items:[
     {value:'adaptive-smc-fine',label:'Adaptive SMC · Fine (1.5×)',short:'Adaptive SMC · Fine'},
     {value:'adaptive-smc-medium',label:'Adaptive SMC · Medium (2.5×)',short:'Adaptive SMC · Medium'},
     {value:'adaptive-smc-coarse',label:'Adaptive SMC · Coarse (4×)',short:'Adaptive SMC · Coarse'}]},

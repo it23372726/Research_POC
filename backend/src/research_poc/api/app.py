@@ -94,7 +94,9 @@ def create_app(inspection=None):
 
     @lru_cache(maxsize=2)
     def external_index(engine_id):
-        if engine_id.startswith('adaptive-smc-'):
+        if engine_id.startswith('adaptive-smc-v2-'):
+            from research_poc.smc.adaptive_lifecycle_workspace import build
+        elif engine_id.startswith('adaptive-smc-'):
             from research_poc.smc.adaptive_structure_workspace import build
         elif engine_id.startswith('adaptive-'):
             from research_poc.smc.adaptive_workspace import build
@@ -107,7 +109,7 @@ def create_app(inspection=None):
         return build(get_inspection(), engine_id)
 
     @app.get("/api/engine")
-    def engine(engine_id: Literal["diagnostic-range", "diagnostic-close", "reference15-candidate", "reference15-history", "reference15-primary4", "reference15-pine", "external-pw", "external-minute-pw", "hierarchy-geometric-it", "hierarchy-geometric-lt", "hierarchy-pw-it", "hierarchy-pw-lt", "hierarchy-minute-pw-it", "hierarchy-minute-pw-lt", "hierarchy-external-geometric-it", "hierarchy-external-geometric-lt", "hierarchy-external-pw-it", "hierarchy-external-pw-lt", "hierarchy-external-minute-pw-it", "hierarchy-external-minute-pw-lt", "cycle-pw", "cycle-minute-pw", "adaptive-pw-fine", "adaptive-pw-medium", "adaptive-pw-coarse", "adaptive-smc-fine", "adaptive-smc-medium", "adaptive-smc-coarse"],
+    def engine(engine_id: Literal["diagnostic-range", "diagnostic-close", "reference15-candidate", "reference15-history", "reference15-primary4", "reference15-pine", "external-pw", "external-minute-pw", "hierarchy-geometric-it", "hierarchy-geometric-lt", "hierarchy-pw-it", "hierarchy-pw-lt", "hierarchy-minute-pw-it", "hierarchy-minute-pw-lt", "hierarchy-external-geometric-it", "hierarchy-external-geometric-lt", "hierarchy-external-pw-it", "hierarchy-external-pw-lt", "hierarchy-external-minute-pw-it", "hierarchy-external-minute-pw-lt", "cycle-pw", "cycle-minute-pw", "adaptive-pw-fine", "adaptive-pw-medium", "adaptive-pw-coarse", "adaptive-smc-fine", "adaptive-smc-medium", "adaptive-smc-coarse", "adaptive-smc-v2-fine", "adaptive-smc-v2-medium", "adaptive-smc-v2-coarse"],
                start_ms: int = Query(ge=0, le=MAX_SAFE_JS_INT),
                end_ms: int = Query(ge=0, le=MAX_SAFE_JS_INT),
                as_of_ms: int = Query(ge=0, le=MAX_SAFE_JS_INT),

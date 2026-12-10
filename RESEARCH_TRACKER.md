@@ -277,3 +277,8 @@ The user authorizes separate Python swing-engine experiments before full referen
 - [x] Implement active adaptive SMC overlay for all three unchanged scale profiles.
 - [ ] Verify full suites, configured audits, compare original and previously frozen chart windows, distinguish reference-only vs proven protection reversal.
 - [ ] Decide accepted scale and boundary semantics; external/internal integration pending.
+
+### Checkpoint 15
+- [x] Add lifecycle-aware adaptive V2 comparisons; prevent ordinary CHoCH before BOS and during transition.
+- [ ] Run suites and fine configured audit, compare screenshot sequence, confirm responsiveness remains acceptable.
+- [ ] Resolve multiscale context and accepted protection/target policy before downstream use.

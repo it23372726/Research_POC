@@ -4,10 +4,11 @@ import type {ReferenceVisuals, VisualDrawing} from './referenceVisuals';
 
 export type Developing = {row:Candle; observed_through_ms:number; elapsed_expected_count:number;
   prefix_complete:boolean; annotation:Annotation};
-export type EngineId = 'diagnostic-range' | 'diagnostic-close' | 'reference15-candidate' | 'reference15-history' | 'reference15-primary4' | 'reference15-pine' | 'external-pw' | 'external-minute-pw' | 'hierarchy-geometric-it' | 'hierarchy-geometric-lt' | 'hierarchy-pw-it' | 'hierarchy-pw-lt' | 'hierarchy-minute-pw-it' | 'hierarchy-minute-pw-lt' | 'hierarchy-external-geometric-it' | 'hierarchy-external-geometric-lt' | 'hierarchy-external-pw-it' | 'hierarchy-external-pw-lt' | 'hierarchy-external-minute-pw-it' | 'hierarchy-external-minute-pw-lt' | 'cycle-pw' | 'cycle-minute-pw' | 'adaptive-pw-fine' | 'adaptive-pw-medium' | 'adaptive-pw-coarse' | 'adaptive-smc-fine' | 'adaptive-smc-medium' | 'adaptive-smc-coarse';
+export type EngineId = 'diagnostic-range' | 'diagnostic-close' | 'reference15-candidate' | 'reference15-history' | 'reference15-primary4' | 'reference15-pine' | 'external-pw' | 'external-minute-pw' | 'hierarchy-geometric-it' | 'hierarchy-geometric-lt' | 'hierarchy-pw-it' | 'hierarchy-pw-lt' | 'hierarchy-minute-pw-it' | 'hierarchy-minute-pw-lt' | 'hierarchy-external-geometric-it' | 'hierarchy-external-geometric-lt' | 'hierarchy-external-pw-it' | 'hierarchy-external-pw-lt' | 'hierarchy-external-minute-pw-it' | 'hierarchy-external-minute-pw-lt' | 'cycle-pw' | 'cycle-minute-pw' | 'adaptive-pw-fine' | 'adaptive-pw-medium' | 'adaptive-pw-coarse' | 'adaptive-smc-fine' | 'adaptive-smc-medium' | 'adaptive-smc-coarse' | 'adaptive-smc-v2-fine' | 'adaptive-smc-v2-medium' | 'adaptive-smc-v2-coarse';
 export const isHierarchyBreakEngine=(id:EngineId|'off')=>id.startsWith('hierarchy-external-');
 export const isHierarchyEngine=(id:EngineId|'off')=>id.startsWith('hierarchy-');
 export const isCycleEngine=(id:EngineId|'off')=>id.startsWith('cycle-');
+export const isAdaptiveLifecycleEngine=(id:EngineId|'off')=>id.startsWith('adaptive-smc-v2-');
 export const isAdaptiveStructureEngine=(id:EngineId|'off')=>id.startsWith('adaptive-smc-');
 export const isAdaptiveEngine=(id:EngineId|'off')=>id.startsWith('adaptive-');
 export const isExternalEngine=(id:EngineId|'off')=>id==='external-pw'||id==='external-minute-pw'||isHierarchyEngine(id)||isCycleEngine(id)||isAdaptiveEngine(id);
@@ -15,7 +16,7 @@ export type ExternalSwingDrawing=VisualDrawing & {timeframe:'15m'|'4h';source_mi
 export type StructuralEvent = {event_id:string; kind:string; timeframe:'15m'|'4h'; direction:'above'|'below';
   level_price_units:string; origin_ms:number; qualified_at_ms:number; confirmed_at_ms:number;
   trigger_open_ms:number; reason:string; source_minute_ms?:number|null; geometry?:string; provenance?:string;
-  promoted?:StructuralLevel|null; transition_anchor_ms?:number|null; cycle_scope?:'external'|'internal'; closed_cycle_id?:string|null; next_cycle_id?:string; parent_cycle_id?:string|null; transition_reclaim?:boolean; adaptive_break_basis?:'selected_reference'|'protected_level'};
+  promoted?:StructuralLevel|null; transition_anchor_ms?:number|null; cycle_scope?:'external'|'internal'; closed_cycle_id?:string|null; next_cycle_id?:string; parent_cycle_id?:string|null; transition_reclaim?:boolean; adaptive_break_basis?:'selected_reference'|'protected_level'; lifecycle_before?:string; lifecycle_after?:string; confirmed_before?:string|null; confirmed_after?:string|null; phase_direction_before?:string|null; phase_direction_after?:string|null};
 export type StructuralLevel = {level_id:string; timeframe:'15m'|'4h'; role:string; price_units:string;
   origin_ms:number; qualified_at_ms:number; source_minute_ms?:number|null; geometry?:string; provenance?:string; cycle_scope?:'external'|'internal'; cycle_id?:string; parent_cycle_id?:string|null};
 export type Snapshot = {at_ms:number; decision_state:string; context_state:string;
@@ -122,10 +123,10 @@ function checkExternal(r:EngineResult,id:EngineId,cutoff:number,meta:Metadata):v
       !Array.isArray(r.events)||!Array.isArray(r.external_swings)||r.reference_visuals!=null||
       (!r.in_range&&(r.events.length>0||r.external_swings.length>0||r.snapshot!==null)))
     throw Error('External engine response identity mismatch');
-  const cycle=isCycleEngine(id),adaptive=isAdaptiveEngine(id),adaptiveSMC=isAdaptiveStructureEngine(id);
-  const profile=id.slice(adaptiveSMC?'adaptive-smc-'.length:'adaptive-pw-'.length), multiplier=({fine:1.5,medium:2.5,coarse:4} as Record<string,number>)[profile];
+  const cycle=isCycleEngine(id),adaptive=isAdaptiveEngine(id),adaptiveSMC=isAdaptiveStructureEngine(id),lifecycle=isAdaptiveLifecycleEngine(id);
+  const profile=id.slice(lifecycle?'adaptive-smc-v2-'.length:adaptiveSMC?'adaptive-smc-'.length:'adaptive-pw-'.length), multiplier=({fine:1.5,medium:2.5,coarse:4} as Record<string,number>)[profile];
   if(adaptive?(r.adaptive_version!==1||r.adaptive_profile!==profile||r.adaptive_multiplier!==multiplier||r.adaptive_window!==31||r.adaptive_warmup!==15||r.selection_only!==!adaptiveSMC||(!adaptiveSMC&&(r.events.length!==0||(r.snapshot?.levels.length??0)!==0))):[r.adaptive_version,r.adaptive_profile,r.adaptive_multiplier,r.adaptive_window,r.adaptive_warmup].some(x=>x!==undefined))throw Error('Adaptive selection identity mismatch');
-  if(adaptiveSMC?r.adaptive_structure_version!==1:r.adaptive_structure_version!==undefined)throw Error('Unexpected adaptive structure version');
+  if(adaptiveSMC?r.adaptive_structure_version!==(lifecycle?2:1):r.adaptive_structure_version!==undefined)throw Error('Unexpected adaptive structure version');
   if(cycle?r.cycle_version!==1:r.cycle_version!==undefined)throw Error('Unexpected cycle version');
   const scope=(v:unknown)=>v==='external'||v==='internal';
   const cid=(v:unknown)=>typeof v==='string'&&v.length>0;
@@ -142,8 +143,8 @@ function checkExternal(r:EngineResult,id:EngineId,cutoff:number,meta:Metadata):v
   };
   const level=(l:StructuralLevel,at:number)=>l&&geo(l,l.qualified_at_ms)&&safe(l.qualified_at_ms)&&
     l.qualified_at_ms<=at&&exact(l.price_units)&&typeof l.level_id==='string'&&
-    (adaptiveSMC?/^(Strong|Weak|Reference|Context) (High|Low)$/:/^(Strong|Weak|Developing) (High|Low)$/).test(l.role)&&
-    (adaptiveSMC?/^external_(strong|weak|reference|context)_(bullish|bearish)$/:/^external_(strong|weak|developing)_(bullish|bearish)$/).test(l.provenance??'')&&
+    (lifecycle?/^(Strong|Weak|Reference|Context|Initial|Transition) (High|Low)$/:adaptiveSMC?/^(Strong|Weak|Reference|Context) (High|Low)$/:/^(Strong|Weak|Developing) (High|Low)$/).test(l.role)&&
+    (lifecycle?/^external_(strong|weak|reference|context|initial|transition)_(bullish|bearish)$/:adaptiveSMC?/^external_(strong|weak|reference|context)_(bullish|bearish)$/:/^external_(strong|weak|developing)_(bullish|bearish)$/).test(l.provenance??'')&&
     l.provenance?.startsWith('external_'+l.role.split(' ')[0].toLowerCase()+'_')&&
     (cycle?scope(l.cycle_scope)&&cid(l.cycle_id)&&parent(l.parent_cycle_id)&&(l.cycle_scope!=='external'||l.parent_cycle_id===null):l.cycle_scope===undefined&&l.cycle_id===undefined&&l.parent_cycle_id===undefined);
   const seen=new Set<string>();let previous=-1;
@@ -154,15 +155,17 @@ function checkExternal(r:EngineResult,id:EngineId,cutoff:number,meta:Metadata):v
       seen.has(k)||!safe(e.qualified_at_ms)||e.qualified_at_ms>=e.confirmed_at_ms||
       !geo(e,e.qualified_at_ms)||!safe(e.trigger_open_ms)||e.trigger_open_ms+w!==e.confirmed_at_ms||
       !exact(e.level_price_units)||!['above','below'].includes(e.direction)||
-      !((cycle||adaptiveSMC)?['BOS','CHoCH','Failed CHoCH','initial_break']:['BOS','CHoCH','initial_break']).includes(e.kind)||e.provenance!=='external_swing'||
+      !(lifecycle?['BOS','CHoCH','Failed CHoCH','initial_break','Initial Reset','Reference Break']:(cycle||adaptiveSMC)?['BOS','CHoCH','Failed CHoCH','initial_break']:['BOS','CHoCH','initial_break']).includes(e.kind)||e.provenance!=='external_swing'||
       (cycle?(!scope(e.cycle_scope)||!parent(e.closed_cycle_id)||!cid(e.next_cycle_id)||e.next_cycle_id!==e.event_id||!parent(e.parent_cycle_id)||(e.cycle_scope==='external'&&e.parent_cycle_id!==null)||e.transition_reclaim!==(e.kind==='Failed CHoCH')||(e.kind==='initial_break')!==(e.closed_cycle_id===null)||e.closed_cycle_id===e.next_cycle_id):e.cycle_scope!==undefined)||
-      (adaptiveSMC?(!['selected_reference','protected_level'].includes(e.adaptive_break_basis??'')||(e.kind==='Failed CHoCH'&&e.adaptive_break_basis!=='protected_level')||(e.adaptive_break_basis==='protected_level'&&!['CHoCH','Failed CHoCH'].includes(e.kind))):e.adaptive_break_basis!==undefined)||
-      typeof e.event_id!=='string'||typeof e.reason!=='string'||!e.promoted||
+      (adaptiveSMC?(!['selected_reference','protected_level'].includes(e.adaptive_break_basis??'')||(e.kind==='Failed CHoCH'&&e.adaptive_break_basis!=='protected_level')||(e.adaptive_break_basis==='protected_level'&&!(lifecycle?['CHoCH','Failed CHoCH','Initial Reset']:['CHoCH','Failed CHoCH']).includes(e.kind))):e.adaptive_break_basis!==undefined)||
+      typeof e.event_id!=='string'||typeof e.reason!=='string'||
+      (lifecycle?!checkLifecycle(e,level):(!e.promoted||
       !level(e.promoted,e.confirmed_at_ms)||e.promoted.timeframe!==e.timeframe||
       (cycle&&(e.promoted.cycle_scope!==e.cycle_scope||e.promoted.cycle_id!==e.next_cycle_id||e.promoted.parent_cycle_id!==e.parent_cycle_id))||
       e.promoted.qualified_at_ms!==e.confirmed_at_ms||
       e.promoted.role!==(e.direction==='above'?'Strong Low':'Strong High')||
-      e.promoted.provenance!==(e.direction==='above'?'external_strong_bullish':'external_strong_bearish'))
+      e.promoted.provenance!==(e.direction==='above'?'external_strong_bullish':'external_strong_bearish')))||
+      (!lifecycle&&[e.lifecycle_before,e.lifecycle_after,e.confirmed_before,e.confirmed_after,e.phase_direction_before,e.phase_direction_after].some(v=>v!==undefined)))
       throw Error('Ineligible external event');
     seen.add(k);previous=e.confirmed_at_ms;
   }
@@ -192,6 +195,25 @@ function checkExternal(r:EngineResult,id:EngineId,cutoff:number,meta:Metadata):v
                    (s.hierarchy_rank!==rank||s.left_anchor_ms!==null||s.right_anchor_ms!==s.source_minute_ms))||
          (!selected&&(s.bridge||s.evidence_at_ms!==s.available_at_ms)))throw Error('Ineligible hierarchy observation');
     }else if(s.hierarchy_role!==undefined)throw Error('Unexpected hierarchy observation');
+  }
+}
+
+function checkLifecycle(e:StructuralEvent,level:(l:StructuralLevel,at:number)=>boolean|undefined):boolean {
+  const phase=(p:unknown,c:unknown,d:unknown)=>p==='unresolved'?c===null&&d===null:p==='initial'?c===null&&(d==='bullish'||d==='bearish'):p==='confirmed'?(c==='bullish'||c==='bearish')&&c===d:p==='transition'?(c==='bullish'||c==='bearish')&&(d==='bullish'||d==='bearish')&&c!==d:false;
+  const b=e.lifecycle_before,a=e.lifecycle_after,c=e.confirmed_before,n=e.confirmed_after,d=e.phase_direction_before,nd=e.phase_direction_after;
+  if(!phase(b,c,d)||!phase(a,n,nd))return false;
+  if(e.kind==='Reference Break')return e.promoted===null&&b!=='unresolved'&&a===b&&c===n&&d===nd&&e.adaptive_break_basis==='selected_reference';
+  const direction=e.direction==='above'?'bullish':'bearish';
+  if(nd!==direction||!e.promoted||!level(e.promoted,e.confirmed_at_ms)||e.promoted.timeframe!==e.timeframe||e.promoted.qualified_at_ms!==e.confirmed_at_ms)return false;
+  const role=a==='confirmed'?'Strong':a==='initial'?'Initial':'Transition';
+  if(e.promoted.role!==role+(direction==='bullish'?' Low':' High')||e.promoted.provenance!=='external_'+role.toLowerCase()+'_'+direction)return false;
+  switch(e.kind){
+    case 'initial_break': return b==='unresolved'&&a==='initial'&&e.adaptive_break_basis==='selected_reference';
+    case 'Initial Reset': return b==='initial'&&a==='initial'&&d!==nd&&e.adaptive_break_basis==='protected_level';
+    case 'BOS': return b!=='unresolved'&&a==='confirmed'&&d===nd&&e.adaptive_break_basis==='selected_reference';
+    case 'CHoCH': return b==='confirmed'&&a==='transition'&&c===n&&d!==nd&&e.adaptive_break_basis==='protected_level';
+    case 'Failed CHoCH': return b==='transition'&&a==='confirmed'&&c===n&&d!==nd&&e.adaptive_break_basis==='protected_level';
+    default: return false;
   }
 }
 

@@ -160,3 +160,6 @@
 
 ## Checkpoint 14 experiment
 - Add adaptive SMC active progression comparison with close-confirmed BOS/CHoCH, explicit reference/protection basis and retained context; preserve selection-only profiles.
+
+## Checkpoint 15 experiment
+- Add Adaptive SMC V2 lifecycle with explicit initial/reset, transition, confirmed and reference-only breaks; original paths and V1 unchanged.

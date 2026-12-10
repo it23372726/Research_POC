@@ -133,3 +133,6 @@ Nested V1 rejected for oversized structures despite green suites. Added three in
 
 ## Checkpoint 14 — Adaptive SMC comparison
 Checkpoint 13 passed full suites and configured audits; user prefers fine/medium visually, coarse remains comparison. Added separate adaptive SMC active progression candidates without altering selected paths, with explicit reference/protection breaks and retained context. Validation pending; see docs/SMC_ADAPTIVE_STRUCTURE.md.
+
+## Checkpoint 15 — Adaptive SMC lifecycle V2
+Fine preferred visually, V1 screenshot exposed reference reversal mutating primary phase/protection. V2 separate confirmed/provisional/active states, phase-owned target and invalidation, optional reference events. V1 and paths preserved; verification pending. See docs/SMC_ADAPTIVE_LIFECYCLE.md.
