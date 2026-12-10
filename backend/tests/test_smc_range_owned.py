@@ -65,7 +65,7 @@ class RangeOwnedTests(unittest.TestCase):
         self.assertIn("child_containment_reset",rows[4]["diagnostics"])
         self.assertEqual(rows[5]["child_epoch"],rows[3]["child_epoch"]+1)
 
-    def test_child_initial_reset_and_failed_transition(self):
+    def test_child_initial_reset_is_not_choch(self):
         bs=bars([(120,100,110),(115,105,110),(125,106,123),(130,95,97)])
         m=ChildStructure("4h","previous_wick")
         m.update(bs[0],())
@@ -74,6 +74,37 @@ class RangeOwnedTests(unittest.TestCase):
         self.assertEqual(m.phase,"initial")
         self.assertEqual(m.update(bs[3],())[0].kind,"Initial Reset")
         self.assertEqual(m.phase,"initial")
+
+    def test_child_bos_and_reversal_do_not_move_parent_boundaries(self):
+        bs=bars([(120,80,100),(200,100,180),(150,100,120),
+                 (120,100,110),(115,105,110),(130,110,125),
+                 (150,125,145),(145,120,130),(135,105,108),
+                 (160,125,155),(145,95,98),(175,110,170),(210,125,205)])
+        ready=state(level(bs[0],"low",bs[1].available_at_ms),
+                    level(bs[1],"high",bs[2].available_at_ms))
+        obs={4:(3,"high"),6:(5,"low"),7:(6,"high")}
+        for method in ("previous_wick","minute_pw"):
+            m=RangeOwnedStudy("4h",method)
+            source=[]
+            for i,b in enumerate(bs):
+                raw=()
+                if i in obs:
+                    j,side=obs[i]
+                    raw=(replace(swing(bs,j,side,i,1),method=method),)
+                parent=state(None,None) if i<2 else ready if i<12 else state(ready["strong"],None)
+                source.append((raw,(),parent))
+            m.parent=StubParent(source)
+            rows=[m.update(b) for b in bs]
+            self.assertEqual(rows[5][2][0].kind,"initial_break")
+            self.assertEqual(rows[8][3]["child"]["weak"]["price_units"],150)
+            e=rows[9][2][0]
+            self.assertEqual((e.kind,e.level.price_units,e.protection.price_units),("BOS",150,105))
+            self.assertEqual(rows[10][2][0].kind,"CHoCH")
+            self.assertEqual(rows[11][2][0].kind,"Failed CHoCH")
+            for i in range(2,12):
+                self.assertEqual(rows[i][3]["parent"],ready)
+                self.assertEqual(rows[i][3]["range_id"],rows[2][3]["range_id"])
+            self.assertIsNone(rows[12][3]["child"])
 
     def test_parent_exact_parity_and_prefix(self):
         bs=fixture_module.AdaptiveTests().fixture(1800,"15m")
